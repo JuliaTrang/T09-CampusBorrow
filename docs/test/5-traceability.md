@@ -2,7 +2,7 @@
 
 All 76 Must functional requirements and all 12 non-functional requirements have at least one designed test case in [§4.1 List of Test Cases](4.1-test-case-list.md). **Covered?** means §4.1 names the requirement in the case’s **Req. / use case** column. PA5 will record execution results.
 
-The matrix for [issue #91](https://github.com/JuliaTrang/T09-CampusBorrow/issues/91) uses the 153 fixed IDs from TC-01 through TC-153. A case that names two requirements appears in both rows. For example, TC-68 checks both submission eligibility (FR-03-02) and expiry of an old reservation (FR-03-13). Section 4.1 lists the applicable use cases, acceptance criteria and design references. Each FR below links to its full [PA2 v2 requirement mapping](../design/traceability/fr-matrix.md).
+The matrix for [issue #91](https://github.com/JuliaTrang/T09-CampusBorrow/issues/91) covers all 155 IDs from TC-01 through TC-155. The original 153 keep their IDs. [§3.1](3.1-ep-bva.md) adds two boundary cases, TC-154 for room capacity (BVA-09) and TC-155 for the length of a correction reason (BVA-26). A case that names two requirements appears in both rows. For example, TC-68 checks both submission eligibility (FR-03-02) and expiry of an old reservation (FR-03-13). Section 4.1 lists the applicable use cases, acceptance criteria and design references. Each FR below links to its full [PA2 v2 requirement mapping](../design/traceability/fr-matrix.md).
 
 ## Must functional requirements
 
@@ -32,7 +32,7 @@ The matrix for [issue #91](https://github.com/JuliaTrang/T09-CampusBorrow/issues
 | [FR-02-08](../design/traceability/fr-matrix.md#fr-02-08) · Recheck eligibility on submission and approval              | TC-33, TC-50               | Yes      |
 | [FR-02-09](../design/traceability/fr-matrix.md#fr-02-09) · Preserve requests and history after withdrawal              | TC-34                      | Yes      |
 | [FR-02-10](../design/traceability/fr-matrix.md#fr-02-10) · Protect lifecycle rules from catalog edits                  | TC-35                      | Yes      |
-| [FR-02-11](../design/traceability/fr-matrix.md#fr-02-11) · Validate catalog fields and unique resource codes           | TC-36                      | Yes      |
+| [FR-02-11](../design/traceability/fr-matrix.md#fr-02-11) · Validate catalog fields and unique resource codes           | TC-36, TC-154              | Yes      |
 | [FR-02-12](../design/traceability/fr-matrix.md#fr-02-12) · Create resources Hidden and Out of service                  | TC-37, TC-38               | Yes      |
 | [FR-02-16](../design/traceability/fr-matrix.md#fr-02-16) · Prevent permanent deletion                                  | TC-39                      | Yes      |
 
@@ -148,11 +148,11 @@ The [PA3 non-functional requirements table](../design/traceability/README.md#non
 
 ## Should requirements with designed cases
 
-Eight additional cases in §4.1 cover four Should requirements. The other nine Should requirements have no explicit case in this baseline. The four Could requirements remain deferred under [§2.1 Objectives and Scope](2.1-objectives-scope.md).
+Nine cases in §4.1 cover four Should requirements. The other nine Should requirements have no explicit case in this baseline. The four Could requirements remain deferred under [§2.1 Objectives and Scope](2.1-objectives-scope.md).
 
-| Req. ID and scope                                                                                                | Test cases                     | Covered? |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------ | -------- |
-| [FR-03-11](../design/traceability/fr-matrix.md#fr-03-11) · Cancel a damaged or unavailable item’s reservation    | TC-64, TC-65                   | Yes      |
-| [FR-05-06](../design/traceability/fr-matrix.md#fr-05-06) · Disclose schedule details by role                     | TC-88                          | Yes      |
-| [FR-09-04](../design/traceability/fr-matrix.md#fr-09-04) · Check obligations and safeguards before a role change | TC-132                         | Yes      |
-| [FR-09-09](../design/traceability/fr-matrix.md#fr-09-09) · Restrict controlled corrections to Admins             | TC-138, TC-139, TC-140, TC-141 | Yes      |
+| Req. ID and scope                                                                                                | Test cases                             | Covered? |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------- |
+| [FR-03-11](../design/traceability/fr-matrix.md#fr-03-11) · Cancel a damaged or unavailable item’s reservation    | TC-64, TC-65                           | Yes      |
+| [FR-05-06](../design/traceability/fr-matrix.md#fr-05-06) · Disclose schedule details by role                     | TC-88                                  | Yes      |
+| [FR-09-04](../design/traceability/fr-matrix.md#fr-09-04) · Check obligations and safeguards before a role change | TC-132                                 | Yes      |
+| [FR-09-09](../design/traceability/fr-matrix.md#fr-09-09) · Restrict controlled corrections to Admins             | TC-138, TC-139, TC-140, TC-141, TC-155 | Yes      |
