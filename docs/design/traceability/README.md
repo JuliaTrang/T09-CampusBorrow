@@ -21,7 +21,7 @@ Protected routes share SessionGuard/RolesGuard and service ownership checks. CMP
 
 ## Functional requirement index
 
-Open a requirement ID to review its full 22-field mapping. Test cases are Pending PA4 (test design); PA5 execution, T19 accessibility and deployment evidence are separate.
+Open a requirement ID to review its full 22-field mapping. The Test case status row lists the designed cases from [PA4 §5 Requirements–Test Traceability](../../test/5-traceability.md). PA5 records execution results.
 
 | Requirement                       | Priority | UC                                                               | Screen baseline                         | Evidence level            | Follow-ups |
 | --------------------------------- | -------- | ---------------------------------------------------------------- | --------------------------------------- | ------------------------- | ---------- |
