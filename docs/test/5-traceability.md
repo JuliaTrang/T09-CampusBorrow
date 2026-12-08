@@ -1,8 +1,8 @@
 # 5 Requirements–Test Traceability
 
-All 76 Must functional requirements and all 12 non-functional requirements have at least one designed test case in [§4.1 List of Test Cases](4.1-test-case-list.md). **Covered?** means §4.1 names the requirement in the case’s **Req. / use case** column. PA5 will record execution results.
+All 76 Must functional requirements and all 12 non-functional requirements have at least one designed test case in [4.1 List of Test Cases](4.1-test-case-list.md). **Covered?** means 4.1 names the requirement in the case’s **Req. / use case** column. PA5 will record execution results.
 
-The matrix for [issue #91](https://github.com/JuliaTrang/T09-CampusBorrow/issues/91) covers all 155 IDs from TC-01 through TC-155. The original 153 keep their IDs. [§3.1](3.1-ep-bva.md) adds two boundary cases, TC-154 for room capacity (BVA-09) and TC-155 for the length of a correction reason (BVA-26). A case that names two requirements appears in both rows. For example, TC-68 checks both submission eligibility (FR-03-02) and expiry of an old reservation (FR-03-13). Section 4.1 lists the applicable use cases, acceptance criteria and design references. Each FR below links to its full [PA2 v2 requirement mapping](../design/traceability/fr-matrix.md).
+The traceability matrix covers all 155 IDs from TC-01 through TC-155. The original 153 keep their IDs. [3.1](3.1-ep-bva.md) adds two boundary cases, TC-154 for room capacity (BVA-09) and TC-155 for the length of a correction reason (BVA-26). A case that names two requirements appears in both rows. For example, TC-68 checks both submission eligibility (FR-03-02) and expiry of an old reservation (FR-03-13). Section 4.1 lists the applicable use cases, acceptance criteria and design references. Each FR below links to its full [PA2 v2 requirement mapping](../design/traceability/fr-matrix.md).
 
 ## Must functional requirements
 
@@ -129,7 +129,7 @@ The matrix for [issue #91](https://github.com/JuliaTrang/T09-CampusBorrow/issues
 
 ## Non-functional requirements
 
-The [PA3 non-functional requirements table](../design/traceability/README.md#nonfunctional-requirements) records the target and measurement conditions for each NFR.
+PA2 v2 (§5.2 and §9.3) defines the target and measurement conditions of each NFR; the [traceability README](../design/traceability/README.md#nonfunctional-requirements) lists them, and the table below lists the 4.1 cases that check them.
 
 | Req. ID and scope                                       | Test cases | Covered? |
 | ------------------------------------------------------- | ---------- | -------- |
@@ -148,7 +148,7 @@ The [PA3 non-functional requirements table](../design/traceability/README.md#non
 
 ## Should requirements with designed cases
 
-Nine cases in §4.1 cover four Should requirements. The other nine Should requirements have no explicit case in this baseline. The four Could requirements remain deferred under [§2.1 Objectives and Scope](2.1-objectives-scope.md).
+Nine cases in 4.1 cover four Should requirements. The other nine Should requirements have no explicit case in this baseline. The four Could requirements remain deferred under [2.1 Objectives and Scope](2.1-objectives-scope.md).
 
 | Req. ID and scope                                                                                                | Test cases                             | Covered? |
 | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------- |
