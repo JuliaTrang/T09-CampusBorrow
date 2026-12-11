@@ -239,12 +239,12 @@ h3 {
   min-width: 0;
 }
 
+/* The full name is shown; a long one wraps instead of being cut. */
 .account strong {
   display: block;
   font-size: 0.95rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .account small {
@@ -613,19 +613,19 @@ textarea {
   background: var(--surface-2-hover);
 }
 
+/* Every row has the same layout: text shrinks and wraps on the left,
+   the badge and button stay together on the right. */
 .catalog-item {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 1rem 1.5rem;
   padding: 1.1rem 1.25rem;
 }
 
 .item-info {
   display: grid;
   gap: 0.2rem;
-  min-width: 200px;
 }
 
 .item-title {
@@ -635,8 +635,8 @@ textarea {
 
 .item-controls {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.75rem;
 }
 
@@ -853,8 +853,14 @@ tbody tr.selected:hover td {
   }
 
   .columns,
-  .facts {
+  .facts,
+  .catalog-item {
     grid-template-columns: 1fr;
+  }
+
+  .item-controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   .content {
