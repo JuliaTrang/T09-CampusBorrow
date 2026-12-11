@@ -1,0 +1,52 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import { ResourceService } from '../catalog/resource.service.js';
+import { CurrentUser, Roles, type Principal } from '../common/access.js';
+import {
+  EquipmentRequestService,
+  type DecisionInput,
+} from './equipment-request.service.js';
+
+@Controller('equipment-requests')
+export class EquipmentRequestController {
+  constructor(
+    private readonly requests: EquipmentRequestService,
+    private readonly resources: ResourceService,
+  ) {}
+
+  @Roles('BORROWER')
+  @Get('items')
+  items() {
+    return this.resources.listVisibleEquipment();
+  }
+
+  @Roles('BORROWER')
+  @Post()
+  submit(
+    @Body() body: Record<string, unknown> | undefined,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.requests.submit(body ?? {}, user);
+  }
+
+  @Get()
+  list(@CurrentUser() user: Principal) {
+    return this.requests.list(user);
+  }
+
+  @Roles('RESOURCE_MANAGER', 'ADMIN')
+  @Post(':id/decision')
+  decide(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: DecisionInput | undefined,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.requests.decide(id, body ?? {}, user);
+  }
+}

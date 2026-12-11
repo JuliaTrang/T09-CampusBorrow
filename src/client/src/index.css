@@ -59,3 +59,45 @@ button {
   color: #b00020;
   margin: 0;
 }
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.stack label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.card {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border-bottom: 1px solid #ddd;
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+
+textarea {
+  font: inherit;
+  min-height: 4rem;
+}
+
+[role='alert'] {
+  color: #b00020;
+}

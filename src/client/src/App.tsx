@@ -6,6 +6,11 @@ import {
   type Role,
 } from './features/auth/api';
 import { LoginPage } from './features/auth/LoginPage';
+import {
+  EquipmentCatalog,
+  MyEquipmentRequests,
+} from './features/equipment/BorrowerEquipment';
+import { StaffEquipmentRequests } from './features/equipment/StaffEquipmentRequests';
 
 // The first item is the landing screen of the role (S01-03).
 // The server enforces access; this menu only hides what a role cannot use.
@@ -85,10 +90,20 @@ function App() {
       </header>
       <main>
         <h1>{active}</h1>
-        <p>This screen is not built yet.</p>
+        {screenFor(account.role, active, setScreen)}
       </main>
     </>
   );
+}
+
+function screenFor(role: Role, screen: string, open: (screen: string) => void) {
+  if (role === 'BORROWER' && screen === 'Catalog') {
+    return <EquipmentCatalog onSubmitted={() => open('My requests')} />;
+  }
+  if (role === 'BORROWER' && screen === 'My requests')
+    return <MyEquipmentRequests />;
+  if (screen === 'Equipment requests') return <StaffEquipmentRequests />;
+  return <p>This screen is not built yet.</p>;
 }
 
 export default App;
