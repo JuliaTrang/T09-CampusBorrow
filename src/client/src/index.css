@@ -1,103 +1,343 @@
+/* Colours and layout follow the PA3 Penpot screens (docs/design/penpot-t18). */
 :root {
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
+  --bg: #f7f8fa;
+  --card: #fff;
+  --line: #dbe3ee;
+  --text: #0f1f33;
+  --muted: #4b5d73;
+  --primary: #2563eb;
+  --primary-soft: #eef4ff;
+  --success: #0f8a6c;
+  --success-soft: #e6f7f0;
+  --danger: #c0262d;
+  --danger-soft: #fff0f0;
+  --danger-line: #f4b7bb;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--bg);
 }
 
 body {
   margin: 0;
-  padding: 1rem;
 }
 
-header,
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-header {
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid #ccc;
-}
-
-nav {
-  flex: 1;
-}
-
-nav [aria-current='page'] {
-  font-weight: bold;
-}
-
-main {
-  padding: 1rem;
-}
-
-.sign-in {
-  max-width: 20rem;
-  margin: 10vh auto;
-}
-
-.sign-in form,
-.sign-in label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.sign-in form {
-  gap: 1rem;
-}
-
-input,
-button {
-  font: inherit;
-  padding: 0.4rem 0.6rem;
-}
-
-[role='alert'] {
-  color: #b00020;
+h1,
+h2,
+p {
   margin: 0;
 }
 
-.stack {
-  display: grid;
-  gap: 0.75rem;
-  max-width: 40rem;
+h1 {
+  font-size: 2rem;
 }
 
-.stack label {
+h2 {
+  font-size: 1.25rem;
+}
+
+/* App shell: sidebar and content */
+.shell {
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  min-height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem 1rem;
+  background: var(--card);
+  border-right: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.sidebar nav {
   display: grid;
   gap: 0.25rem;
 }
 
-.row {
+.nav-item {
+  padding: 0.7rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav-item:hover {
+  background: var(--bg);
+}
+
+.nav-item[aria-current='page'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.account {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.account small {
+  display: block;
+  color: var(--muted);
+}
+
+.content {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  max-width: 1000px;
+  padding: 2rem;
+}
+
+.page-head {
+  display: grid;
   gap: 0.5rem;
 }
 
+.eyebrow {
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.sidebar .eyebrow {
+  color: var(--muted);
+}
+
+.eyebrow.staff {
+  color: var(--success);
+}
+
+.muted,
+.hint {
+  color: var(--muted);
+}
+
+.hint {
+  font-size: 0.85rem;
+}
+
+/* Building blocks */
+.columns {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  align-items: start;
+  gap: 1.5rem;
+}
+
 .card {
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  padding: 1rem;
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
 
-table {
-  border-collapse: collapse;
+.field {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
 }
 
-th,
-td {
-  border-bottom: 1px solid #ddd;
-  padding: 0.4rem 0.6rem;
-  text-align: left;
+input,
+textarea {
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #9fb0c5;
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
 }
 
 textarea {
-  font: inherit;
-  min-height: 4rem;
+  min-height: 4.5rem;
+  resize: vertical;
 }
 
-[role='alert'] {
-  color: #b00020;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.btn {
+  padding: 0.7rem 1.5rem;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn.outline {
+  background: var(--card);
+  color: var(--primary);
+}
+
+.btn.danger {
+  border-color: var(--danger);
+  background: var(--card);
+  color: var(--danger);
+}
+
+.btn.small {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.badge {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.badge.warn {
+  background: #fff6e5;
+  color: #9a5b00;
+}
+
+.badge.bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.badge.neutral {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.alert,
+.notice {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1rem;
+  border-radius: 8px;
+}
+
+.alert {
+  border: 1px solid var(--danger-line);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.notice {
+  border: 1px solid #c7d7f5;
+  background: var(--primary-soft);
+  color: var(--muted);
+}
+
+.notice strong {
+  color: var(--primary);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  padding: 0.75rem;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+tr.selected td {
+  background: var(--primary-soft);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.fact {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.fact span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.fact strong.good {
+  color: var(--success);
+}
+
+/* S01 Sign in */
+.sign-in {
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+  padding: 15vh 1rem;
+}
+
+.sign-in .title {
+  color: var(--primary);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.sign-in form {
+  width: min(440px, 100%);
+  box-sizing: border-box;
 }

@@ -27,18 +27,21 @@ export function LoginPage({
 
   return (
     <main className="sign-in">
-      <h1>CampusBorrow</h1>
-      <form onSubmit={submit}>
-        <label>
+      <p className="title">CampusBorrow</p>
+      <form className="card" onSubmit={submit}>
+        <h1>Sign in</h1>
+        <p className="hint">Sign in with your username or email.</p>
+        <label className="field">
           Username or email
           <input
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
+            placeholder="Enter username or email"
             autoComplete="username"
             required
           />
         </label>
-        <label>
+        <label className="field">
           Password
           <input
             type="password"
@@ -48,10 +51,17 @@ export function LoginPage({
             required
           />
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy || !identifier.trim() || !password}>
+        <button
+          className="btn"
+          disabled={busy || !identifier.trim() || !password}
+        >
           Sign in
         </button>
+        {error && (
+          <div className="alert" role="alert">
+            {error}
+          </div>
+        )}
       </form>
     </main>
   );
