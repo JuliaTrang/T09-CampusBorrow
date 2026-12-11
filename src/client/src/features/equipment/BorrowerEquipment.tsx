@@ -34,11 +34,11 @@ export function EquipmentCatalog({
       </div>
     );
   }
-  if (!items) return <p className="muted">Loading…</p>;
+  if (!items) return <p className="loading">Loading…</p>;
   if (items.length === 0) {
     return (
       <section className="card">
-        <p className="muted">No equipment to display.</p>
+        <p className="empty">No equipment to display.</p>
       </section>
     );
   }
@@ -283,7 +283,7 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
   return (
     <div className="stack">
       {notice && (
-        <div className="notice" role="status">
+        <div className="notice success" role="status">
           <strong>Request submitted</strong>
           <p>{notice}</p>
         </div>
@@ -295,11 +295,11 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
           <p>{error}</p>
         </div>
       ) : !requests ? (
-        <p className="muted">Loading…</p>
+        <p className="loading">Loading…</p>
       ) : requests.length === 0 ? (
         <section className="card">
           <h2>Requests</h2>
-          <p className="muted">You have no equipment requests.</p>
+          <p className="empty">You have no equipment requests.</p>
         </section>
       ) : (
         <section className="card">
@@ -322,12 +322,19 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
                       {badge.label}
                     </span>
                   </div>
-                  <p className="muted">
-                    Pickup {pickupTime}
-                    {request.collectBefore
-                      ? ` · Collect before ${show(request.collectBefore)}`
-                      : ''}
-                    {' · '}Return by {returnTime}
+                  <p className="request-times">
+                    <span>
+                      Pickup <strong>{pickupTime}</strong>
+                    </span>
+                    {request.collectBefore && (
+                      <span>
+                        Collect before{' '}
+                        <strong>{show(request.collectBefore)}</strong>
+                      </span>
+                    )}
+                    <span>
+                      Return by <strong>{returnTime}</strong>
+                    </span>
                   </p>
                   <p className="hint">{request.purpose}</p>
                   {request.status === 'REJECTED' && request.decisionReason && (

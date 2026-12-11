@@ -44,6 +44,30 @@ const ROLE_LABEL: Record<Role, string> = {
   ADMIN: 'Admin',
 };
 
+// Stroke paths (24×24, Lucide style) for the sidebar links; decorative only.
+const NAV_ICON: Record<string, string> = {
+  Catalogue: 'M4 5h16v14H4zM4 10h16M9 10v9',
+  'Manage resources': 'M4 7h16M4 12h16M4 17h10M18 15v4M16 17h4',
+  'Equipment requests': 'M9 4h6v3H9zM6 6h3M15 6h3v14H6V6M9 12h6M9 16h4',
+  'Handover and returns': 'M4 8h13l-3-3M20 16H7l3 3',
+  'Room requests': 'M4 20V6l8-3 8 3v14M9 20v-5h6v5',
+  'Room schedule': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  'Request history': 'M4 12a8 8 0 1 0 2.3-5.6L4 9M4 4v5h5M12 8v4l3 2',
+  'My requests': 'M6 4h12v16H6zM9 9h6M9 13h6M9 17h3',
+  Accounts:
+    'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M21 20c0-2.6-1.6-4.8-4-5.6',
+};
+
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (
+    words
+      .slice(0, 2)
+      .map((word) => word[0].toUpperCase())
+      .join('') || '?'
+  );
+}
+
 const SUBMITTED_NOTICE =
   'Request submitted as Pending. The item is not reserved until approval.';
 
@@ -63,7 +87,7 @@ function App() {
   if (account === undefined) {
     return (
       <main className="sign-in">
-        <p className="muted">Loading…</p>
+        <p className="loading">Loading…</p>
       </main>
     );
   }
@@ -118,11 +142,28 @@ function App() {
               aria-current={item === active ? 'page' : undefined}
               onClick={() => openScreen(item)}
             >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d={NAV_ICON[item]} />
+              </svg>
               {item}
             </button>
           ))}
         </nav>
         <div className="account">
+          <span
+            className={`avatar ${isStaff ? 'staff' : ''}`.trim()}
+            aria-hidden="true"
+          >
+            {initials(account.displayName)}
+          </span>
           <div className="account-info">
             <strong>{account.displayName}</strong>
             <small>{roleLabel}</small>
@@ -174,7 +215,7 @@ function App() {
           <StaffEquipmentRequests />
         ) : (
           <section className="card">
-            <p className="muted">This screen is not built yet.</p>
+            <p className="empty">This screen is not built yet.</p>
           </section>
         )}
       </main>

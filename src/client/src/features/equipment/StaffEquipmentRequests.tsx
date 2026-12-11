@@ -48,7 +48,7 @@ export function StaffEquipmentRequests() {
       </div>
     );
   }
-  if (!requests) return <p className="muted">Loading…</p>;
+  if (!requests) return <p className="loading">Loading…</p>;
 
   if (requests.length === 0) {
     return (
@@ -60,7 +60,7 @@ export function StaffEquipmentRequests() {
         )}
         <section className="card">
           <h2>Pending requests</h2>
-          <p className="muted">No requests to display.</p>
+          <p className="empty">No requests to display.</p>
         </section>
       </div>
     );
@@ -82,56 +82,58 @@ export function StaffEquipmentRequests() {
       <div className="columns">
         <section className="card">
           <h2>Pending requests</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Request / Borrower</th>
-                <th>Equipment / Purpose</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((request) => {
-                const isSelected = request.id === selected.id;
-                return (
-                  <tr
-                    key={request.id}
-                    className={isSelected ? 'selected' : undefined}
-                  >
-                    <td>
-                      <div className="cell-stack">
-                        <span>
-                          <strong>{shortId(request.id)}</strong> ·{' '}
-                          {request.borrower}
-                        </span>
-                        <span className="hint">
-                          Return {show(request.returnDueAt)}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn outline small"
-                          aria-pressed={isSelected}
-                          onClick={() => {
-                            setSelectedId(request.id);
-                            setNotice('');
-                          }}
-                        >
-                          Review request
-                        </button>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="cell-stack">
-                        <strong>
-                          {request.item.code} {request.item.name}
-                        </strong>
-                        <span className="hint">{request.purpose}</span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request / Borrower</th>
+                  <th>Equipment / Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                {requests.map((request) => {
+                  const isSelected = request.id === selected.id;
+                  return (
+                    <tr
+                      key={request.id}
+                      className={isSelected ? 'selected' : undefined}
+                    >
+                      <td>
+                        <div className="cell-stack">
+                          <span>
+                            <strong>{shortId(request.id)}</strong> ·{' '}
+                            {request.borrower}
+                          </span>
+                          <span className="hint">
+                            Return {show(request.returnDueAt)}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn outline small"
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              setSelectedId(request.id);
+                              setNotice('');
+                            }}
+                          >
+                            Review request
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="cell-stack">
+                          <strong>
+                            {request.item.code} {request.item.name}
+                          </strong>
+                          <span className="hint">{request.purpose}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           <p className="hint">
             Approval reserves the item and rejects competing Pending requests
@@ -244,7 +246,7 @@ function ReviewPanel({
     <aside className="card" aria-label="Review selected request">
       <h2>Review selected request</h2>
       <div className="badges">
-        <span className="badge">Pending</span>
+        <span className="badge warn">Pending</span>
       </div>
 
       <div className="fact">
