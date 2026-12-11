@@ -7,3 +7,55 @@ body {
   margin: 0;
   padding: 1rem;
 }
+
+header,
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #ccc;
+}
+
+nav {
+  flex: 1;
+}
+
+nav [aria-current='page'] {
+  font-weight: bold;
+}
+
+main {
+  padding: 1rem;
+}
+
+.sign-in {
+  max-width: 20rem;
+  margin: 10vh auto;
+}
+
+.sign-in form,
+.sign-in label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sign-in form {
+  gap: 1rem;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}
+
+[role='alert'] {
+  color: #b00020;
+  margin: 0;
+}

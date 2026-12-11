@@ -20,7 +20,9 @@
     "format:check": "prettier --check src",
     "prepare": "husky",
     "test:cov": "npm run test:cov -w src/server",
-    "test:int": "npm run test:int -w src/server"
+    "test:int": "npm run test:int -w src/server",
+    "db:migrate": "npm run db:migrate -w src/server",
+    "seed:admin": "npm run seed:admin -w src/server"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
