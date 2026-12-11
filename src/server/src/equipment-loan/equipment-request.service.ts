@@ -228,7 +228,8 @@ export class EquipmentRequestService {
     const updated = await this.run(async (tx) => {
       const item = await this.resources.lock(found.resourceId, tx);
       const now = this.clock.now();
-      if (await this.expireIfDue(found.resourceId, tx, now)) return;
+      if ((await this.expireIfDue(found.resourceId, tx, now)) === requestId)
+        return new ConflictException('The reservation has expired.');
 
       const request = await tx.equipmentRequest.findUniqueOrThrow({
         where: { id: requestId },
@@ -238,7 +239,7 @@ export class EquipmentRequestService {
         ? request.status === 'PENDING' || reserved
         : reserved && item?.operationalStatus === 'OUT_OF_SERVICE';
       if (!allowed)
-        throw new ConflictException('This request cannot be cancelled.');
+        return new ConflictException('This request cannot be cancelled.');
 
       const cause = borrower ? 'BORROWER' : 'STAFF_OUT_OF_SERVICE';
       const cancelled = await tx.equipmentRequest.update({
@@ -265,7 +266,7 @@ export class EquipmentRequestService {
       return cancelled;
     });
     // The lock transaction must commit the system event before refusing the action.
-    if (!updated) throw new ConflictException('The reservation has expired.');
+    if (updated instanceof ConflictException) throw updated;
     return updated;
   }
 
@@ -282,7 +283,8 @@ export class EquipmentRequestService {
     const updated = await this.run(async (tx) => {
       await this.resources.lock(found.resourceId, tx);
       const now = this.clock.now();
-      if (await this.expireIfDue(found.resourceId, tx, now)) return;
+      if ((await this.expireIfDue(found.resourceId, tx, now)) === requestId)
+        return new ConflictException('The reservation has expired.');
 
       const request = await tx.equipmentRequest.findUniqueOrThrow({
         where: { id: requestId },
@@ -293,7 +295,7 @@ export class EquipmentRequestService {
         !request.confirmedPickupAt ||
         request.version !== expectedVersion
       ) {
-        throw new ConflictException(
+        return new ConflictException(
           'This request changed. Reload and try again.',
         );
       }
@@ -320,7 +322,7 @@ export class EquipmentRequestService {
       });
       return { ...changed, collectBefore };
     });
-    if (!updated) throw new ConflictException('The reservation has expired.');
+    if (updated instanceof ConflictException) throw updated;
     return updated;
   }
 
@@ -330,12 +332,12 @@ export class EquipmentRequestService {
     const reservation = await tx.equipmentRequest.findFirst({
       where: { resourceId, status: 'APPROVED', handedOverAt: null },
     });
-    if (!reservation?.confirmedPickupAt) return;
+    if (!reservation?.confirmedPickupAt) return null;
     const expiry = expiryAt(
       reservation.confirmedPickupAt,
       reservation.returnDueAt,
     );
-    if (now < expiry) return;
+    if (now < expiry) return null;
 
     await tx.equipmentRequest.update({
       where: { id: reservation.id },
@@ -356,7 +358,7 @@ export class EquipmentRequestService {
       details: { expiryAt: expiry },
       occurredAt: now,
     });
-    return true;
+    return reservation.id;
   }
 
   async sweepExpired() {
@@ -400,29 +402,38 @@ export class EquipmentRequestService {
         },
       },
     });
-    return requests.map(({ resource, borrower, ...request }) => ({
-      id: request.id,
-      status: request.status,
-      version: request.version,
-      purpose: request.purpose,
-      proposedPickupAt: request.proposedPickupAt,
-      confirmedPickupAt: request.confirmedPickupAt,
-      returnDueAt: request.returnDueAt,
-      collectBefore:
+    const now = this.clock.now();
+    return requests.map(({ resource, borrower, ...request }) => {
+      const collectBefore =
         request.confirmedPickupAt &&
-        expiryAt(request.confirmedPickupAt, request.returnDueAt),
-      decisionReason: request.decisionReason,
-      borrower: borrower.displayName,
-      item: { code: resource.code, name: resource.name },
-      // Staff only: Borrowers do not see another Borrower's occupancy (S04-01).
-      ...(own
-        ? {}
-        : {
-            itemVisibility: resource.visibility,
-            itemStatus: resource.operationalStatus,
-            itemOccupancy: resource.equipmentRequests[0]?.status ?? null,
-          }),
-    }));
+        expiryAt(request.confirmedPickupAt, request.returnDueAt);
+      const expired =
+        request.status === 'APPROVED' &&
+        !request.handedOverAt &&
+        collectBefore &&
+        now >= collectBefore;
+      return {
+        id: request.id,
+        status: expired ? 'EXPIRED' : request.status,
+        version: request.version,
+        purpose: request.purpose,
+        proposedPickupAt: request.proposedPickupAt,
+        confirmedPickupAt: request.confirmedPickupAt,
+        returnDueAt: request.returnDueAt,
+        collectBefore,
+        decisionReason: request.decisionReason,
+        borrower: borrower.displayName,
+        item: { code: resource.code, name: resource.name },
+        // Staff only: Borrowers do not see another Borrower's occupancy (S04-01).
+        ...(own
+          ? {}
+          : {
+              itemVisibility: resource.visibility,
+              itemStatus: resource.operationalStatus,
+              itemOccupancy: resource.equipmentRequests[0]?.status ?? null,
+            }),
+      };
+    });
   }
 
   private occupied(resourceId: string, tx: Tx) {
@@ -433,8 +444,8 @@ export class EquipmentRequestService {
 
   private async expireIfDueAlone(resourceId: string) {
     return this.run(async (tx) => {
-      if (await this.resources.lock(resourceId, tx))
-        return this.expireIfDue(resourceId, tx);
+      if (!(await this.resources.lock(resourceId, tx))) return null;
+      return this.expireIfDue(resourceId, tx);
     });
   }
 

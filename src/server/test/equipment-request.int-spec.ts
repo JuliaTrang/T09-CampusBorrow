@@ -359,6 +359,43 @@ describe('Equipment requests (integration)', () => {
     await submit('bor2', resourceId).expect(201);
   });
 
+  it('cancels a Pending request while expiring another Borrower’s reservation', async () => {
+    const { id: resourceId } = await item();
+    const reserved = await reserve(resourceId, hours(2), hours(20));
+    const borrower = await prisma.account.findFirstOrThrow({
+      where: { username: `bor2_${run}` },
+    });
+    // Normal submission is blocked by the reservation, so seed the coexistence directly.
+    const pending = await prisma.equipmentRequest.create({
+      data: {
+        borrowerId: borrower.id,
+        resourceId,
+        purpose: 'Seminar presentation',
+        proposedPickupAt: new Date(hours(21)),
+        returnDueAt: new Date(hours(23)),
+      },
+    });
+    now = new Date(hours(20));
+
+    const { body } = await cancel('bor2', pending.id, 'Plans changed').expect(
+      201,
+    );
+    expect(body).toMatchObject({
+      status: 'CANCELLED',
+      cancellationCause: 'BORROWER',
+    });
+    expect(await stored(reserved)).toMatchObject({
+      status: 'CANCELLED',
+      cancellationCause: 'SYSTEM_EXPIRY',
+    });
+    expect(await events(reserved)).toContainEqual(
+      expect.objectContaining({
+        eventType: 'EQ_REQUEST_EXPIRED',
+        actorId: null,
+      }),
+    );
+  });
+
   it('requires the job secret and sweeps the return and 24-hour cutoffs exactly once (TC-67, TC-70)', async () => {
     const capped = await reserve((await item()).id, hours(2), hours(20));
     const uncapped = await reserve((await item()).id);
@@ -612,5 +649,33 @@ describe('Equipment requests (integration)', () => {
       itemStatus: 'IN_SERVICE',
       itemOccupancy: null,
     });
+  });
+
+  it('shows a reservation as Expired at Collect before without writing state or history', async () => {
+    const id = await reserve((await item()).id, hours(2), hours(20));
+    const list = () =>
+      request(app.getHttpServer())
+        .get('/api/equipment-requests')
+        .set('Cookie', cookies.bor1)
+        .expect(200);
+    now = new Date(Date.parse(hours(20)) - 1);
+    expect((await list()).body).toContainEqual(
+      expect.objectContaining({ id, status: 'APPROVED' }),
+    );
+
+    now = new Date(hours(20));
+    expect((await list()).body).toContainEqual(
+      expect.objectContaining({
+        id,
+        status: 'EXPIRED',
+        collectBefore: hours(20),
+      }),
+    );
+    expect(await stored(id)).toMatchObject({
+      status: 'APPROVED',
+      cancellationCause: null,
+      version: 2,
+    });
+    expect(await events(id)).toHaveLength(2);
   });
 });
