@@ -85,7 +85,7 @@ h3 {
 }
 
 /* Visible keyboard focus on every control. */
-:where(button, input, textarea, a):focus-visible {
+:where(button, input, select, textarea, a):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -313,6 +313,7 @@ h3 {
 }
 
 input,
+select,
 textarea {
   width: 100%;
   min-height: 44px;
@@ -338,6 +339,11 @@ textarea:focus-visible {
   border-color: var(--primary);
   outline: none;
   box-shadow: var(--focus);
+}
+
+input:read-only {
+  border-color: var(--line);
+  background: var(--bg);
 }
 
 input::placeholder,
@@ -882,5 +888,54 @@ tr.selected td:first-child {
 
   h1 {
     font-size: 1.75rem;
+  }
+}
+
+/* WBS 5.2.4: cancellation and pickup change */
+.notice.warn {
+  border-color: var(--warn-line);
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.notice.warn strong {
+  color: var(--warn);
+}
+
+.tag {
+  margin-left: 0.4rem;
+  color: var(--danger);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.request-item.selected {
+  border-color: var(--primary-line);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.decision-reason.expired {
+  border-color: var(--grey-line);
+  background: var(--grey-soft);
+  color: var(--muted);
+}
+
+.pickup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.pickup-grid .fact strong {
+  font-size: 1.3rem;
+}
+
+@media (max-width: 900px) {
+  .pickup-grid {
+    grid-template-columns: 1fr;
   }
 }

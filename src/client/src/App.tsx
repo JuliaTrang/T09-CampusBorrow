@@ -212,7 +212,7 @@ function App() {
         ) : account.role === 'BORROWER' && active === 'My requests' ? (
           <MyEquipmentRequests notice={requestNotice} />
         ) : isStaff && active === 'Equipment requests' ? (
-          <StaffEquipmentRequests />
+          <StaffEquipmentRequests role={account.role} />
         ) : (
           <section className="card">
             <p className="empty">This screen is not built yet.</p>

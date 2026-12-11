@@ -380,11 +380,20 @@ export class EquipmentRequestService {
     return expired;
   }
 
-  // Borrowers see their own requests; staff see the queue, oldest first (UC-11, UC-21).
+  // Borrowers see their own requests; staff see the Pending queue, then uncollected
+  // reservations, each oldest first (UC-11, UC-12, UC-21).
   async list(actor: Principal) {
     const own = actor.role === 'BORROWER';
     const requests = await this.prisma.equipmentRequest.findMany({
-      where: own ? { borrowerId: actor.id } : { status: 'PENDING' },
+      where: own
+        ? { borrowerId: actor.id }
+        : {
+            OR: [
+              { status: 'PENDING' },
+              // Uncollected reservations, for the RM pickup change (UC-12).
+              { status: 'APPROVED', handedOverAt: null },
+            ],
+          },
       orderBy: { createdAt: own ? 'desc' : 'asc' },
       include: {
         borrower: { select: { displayName: true } },
@@ -402,6 +411,13 @@ export class EquipmentRequestService {
         },
       },
     });
+    // Staff see the Pending queue first; the sort is stable, so each group stays oldest first.
+    if (!own) {
+      requests.sort(
+        (a, b) =>
+          Number(b.status === 'PENDING') - Number(a.status === 'PENDING'),
+      );
+    }
     const now = this.clock.now();
     return requests.map(({ resource, borrower, ...request }) => {
       const collectBefore =

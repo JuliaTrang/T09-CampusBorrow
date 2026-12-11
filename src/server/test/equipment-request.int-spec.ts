@@ -651,6 +651,29 @@ describe('Equipment requests (integration)', () => {
     });
   });
 
+  it('lists uncollected reservations for staff after the Pending queue', async () => {
+    const reserved = await reserve((await item()).id);
+    const { body: pending } = await submit('bor2', (await item()).id).expect(
+      201,
+    );
+    const queue = await request(app.getHttpServer())
+      .get('/api/equipment-requests')
+      .set('Cookie', cookies.rm1)
+      .expect(200);
+    const statuses: string[] = queue.body.map(
+      (r: { status: string }) => r.status,
+    );
+    expect(queue.body).toContainEqual(
+      expect.objectContaining({ id: reserved, status: 'APPROVED' }),
+    );
+    expect(queue.body).toContainEqual(
+      expect.objectContaining({ id: pending.id, status: 'PENDING' }),
+    );
+    expect(statuses.lastIndexOf('PENDING')).toBeLessThan(
+      statuses.indexOf('APPROVED'),
+    );
+  });
+
   it('shows a reservation as Expired at Collect before without writing state or history', async () => {
     const id = await reserve((await item()).id, hours(2), hours(20));
     const list = () =>

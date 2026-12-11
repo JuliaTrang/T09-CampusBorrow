@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   ApiError,
+  cancelRequest,
   listItems,
   listRequests,
   shortId,
@@ -264,30 +265,60 @@ function statusBadge(status: string): { label: string; tone: string } {
       return { label: 'Rejected', tone: 'bad' };
     case 'CANCELLED':
       return { label: 'Cancelled', tone: 'muted' };
+    case 'EXPIRED':
+      return { label: 'Expired', tone: 'muted' };
     default:
       return { label: status, tone: 'muted' };
   }
 }
 
+// The list reports an uncollected reservation past Collect before as EXPIRED,
+// so APPROVED here is always uncollected and still cancellable (UC-15).
+const cancellable = (request: EquipmentRequest) =>
+  request.status === 'PENDING' || request.status === 'APPROVED';
+
 // Equipment part of S10 My requests.
 export function MyEquipmentRequests({ notice }: { notice?: string }) {
   const [requests, setRequests] = useState<EquipmentRequest[] | null>(null);
   const [error, setError] = useState('');
+  const [cancelling, setCancelling] = useState<EquipmentRequest | null>(null);
+  const [message, setMessage] = useState<{
+    tone: 'success' | 'error';
+    title: string;
+    text: string;
+  } | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     listRequests()
-      .then(setRequests)
+      .then((loaded) => {
+        setRequests(loaded);
+        setError('');
+      })
       .catch((failure: Error) => setError(failure.message));
   }, []);
 
+  useEffect(load, [load]);
+
   return (
     <div className="stack">
-      {notice && (
+      {notice && !message && (
         <div className="notice success" role="status">
           <strong>Request submitted</strong>
           <p>{notice}</p>
         </div>
       )}
+      {message &&
+        (message.tone === 'success' ? (
+          <div className="notice success" role="status">
+            <strong>{message.title}</strong>
+            <p>{message.text}</p>
+          </div>
+        ) : (
+          <div className="alert" role="alert">
+            <strong>{message.title}</strong>
+            <p>{message.text}</p>
+          </div>
+        ))}
 
       {error ? (
         <div className="alert" role="alert">
@@ -302,52 +333,211 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
           <p className="empty">You have no equipment requests.</p>
         </section>
       ) : (
-        <section className="card">
-          <h2>Requests</h2>
-          <div className="request-list">
-            {requests.map((request) => {
-              const badge = statusBadge(request.status);
-              const pickupTime = show(
-                request.confirmedPickupAt ?? request.proposedPickupAt,
-              );
-              const returnTime = show(request.returnDueAt);
-              return (
-                <article className="request-item" key={request.id}>
-                  <div className="request-head">
-                    <span className="item-title">
-                      {shortId(request.id)} · {request.item.code}{' '}
-                      {request.item.name}
-                    </span>
-                    <span className={`badge ${badge.tone}`.trim()}>
-                      {badge.label}
-                    </span>
-                  </div>
-                  <p className="request-times">
-                    <span>
-                      Pickup <strong>{pickupTime}</strong>
-                    </span>
-                    {request.collectBefore && (
-                      <span>
-                        Collect before{' '}
-                        <strong>{show(request.collectBefore)}</strong>
+        <div className="columns">
+          <section className="card">
+            <h2>Requests</h2>
+            <div className="request-list">
+              {requests.map((request) => {
+                const badge = statusBadge(request.status);
+                const pickupTime = show(
+                  request.confirmedPickupAt ?? request.proposedPickupAt,
+                );
+                const returnTime = show(request.returnDueAt);
+                const selected = cancelling?.id === request.id;
+                return (
+                  <article
+                    className={`request-item ${selected ? 'selected' : ''}`.trim()}
+                    key={request.id}
+                  >
+                    <div className="request-head">
+                      <span className="item-title">
+                        {shortId(request.id)} · {request.item.code}{' '}
+                        {request.item.name}
                       </span>
-                    )}
-                    <span>
-                      Return by <strong>{returnTime}</strong>
-                    </span>
-                  </p>
-                  <p className="hint">{request.purpose}</p>
-                  {request.status === 'REJECTED' && request.decisionReason && (
-                    <p className="decision-reason">
-                      <strong>Decision reason:</strong> {request.decisionReason}
+                      <span className={`badge ${badge.tone}`.trim()}>
+                        {badge.label}
+                      </span>
+                    </div>
+                    <p className="request-times">
+                      <span>
+                        Pickup <strong>{pickupTime}</strong>
+                      </span>
+                      {request.collectBefore && (
+                        <span>
+                          Collect before{' '}
+                          <strong>{show(request.collectBefore)}</strong>
+                        </span>
+                      )}
+                      <span>
+                        Return by <strong>{returnTime}</strong>
+                      </span>
                     </p>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </section>
+                    <p className="hint">{request.purpose}</p>
+                    {request.status === 'APPROVED' && (
+                      <p className="hint">
+                        Cancellation eligible before handover and requires a
+                        reason; after handover return instead.
+                      </p>
+                    )}
+                    {request.status === 'EXPIRED' && (
+                      <p className="decision-reason expired">
+                        <strong>Collection window expired.</strong> The item was
+                        not collected before {show(request.collectBefore)}, so
+                        the reservation is released. Handover is unavailable.
+                      </p>
+                    )}
+                    {request.status === 'REJECTED' &&
+                      request.decisionReason && (
+                        <p className="decision-reason">
+                          <strong>Decision reason:</strong>{' '}
+                          {request.decisionReason}
+                        </p>
+                      )}
+                    {cancellable(request) && (
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="btn danger"
+                          aria-expanded={selected}
+                          onClick={() => {
+                            setCancelling(request);
+                            setMessage(null);
+                          }}
+                        >
+                          Cancel request
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          {cancelling && (
+            <CancelPanel
+              key={cancelling.id}
+              request={cancelling}
+              onBack={() => setCancelling(null)}
+              onDone={(result) => {
+                setCancelling(null);
+                setMessage(result);
+                load();
+              }}
+            />
+          )}
+        </div>
       )}
     </div>
+  );
+}
+
+// S10 alternative state: confirm cancellation (UC-15, C2 op 7).
+function CancelPanel({
+  request,
+  onBack,
+  onDone,
+}: {
+  request: EquipmentRequest;
+  onBack: () => void;
+  onDone: (result: {
+    tone: 'success' | 'error';
+    title: string;
+    text: string;
+  }) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const label = `${shortId(request.id)} ${request.item.code} ${request.item.name}`;
+
+  async function confirm(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = reason.trim();
+    if (!trimmed || trimmed.length > 500) {
+      setError('Enter a cancellation reason of 1–500 characters.');
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      await cancelRequest(request.id, trimmed);
+      onDone({
+        tone: 'success',
+        title: 'Request cancelled',
+        text:
+          request.status === 'APPROVED'
+            ? `${label} is Cancelled and the reservation is released.`
+            : `${label} is Cancelled.`,
+      });
+    } catch (failure) {
+      // 409: the request changed (handed over, expired, decided); show the reloaded list.
+      if (failure instanceof ApiError && failure.status === 409) {
+        onDone({
+          tone: 'error',
+          title: 'Request not cancelled',
+          text: `${failure.message} The list has been reloaded.`,
+        });
+        return;
+      }
+      setError((failure as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="card"
+      aria-label="Confirm cancellation"
+      onSubmit={confirm}
+      noValidate
+    >
+      <h2>Confirm cancellation · {label}</h2>
+      <label className="field">
+        Current status
+        <input value={statusBadge(request.status).label} readOnly />
+      </label>
+      <div className="notice warn">
+        <strong>Cancellation window</strong>
+        <p>
+          Cancellation is only eligible before handover. After handover, return
+          the item instead.
+        </p>
+      </div>
+      <label className="field">
+        <span>
+          Cancellation reason <span className="tag">Required</span>
+        </span>
+        <textarea
+          value={reason}
+          onChange={(event) => {
+            setReason(event.target.value);
+            setError('');
+          }}
+          placeholder="Add a reason"
+          maxLength={500}
+          required
+        />
+        <span className="hint">Enter 1–500 characters after trimming.</span>
+      </label>
+      {error && (
+        <div className="alert" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          className="btn outline"
+          onClick={onBack}
+          disabled={busy}
+        >
+          Back
+        </button>
+        <button type="submit" className="btn danger" disabled={busy}>
+          Confirm cancellation
+        </button>
+      </div>
+    </form>
   );
 }

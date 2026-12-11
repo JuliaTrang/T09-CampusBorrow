@@ -34,7 +34,11 @@ export class ApiError extends Error {
 }
 
 // Throws the server's message, so a failure is never shown as success (S04-07).
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(
+  path: string,
+  init?: RequestInit,
+  forbidden = 'You are not allowed to do this.',
+): Promise<T> {
   const response = await fetch(`/api/equipment-requests${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json' },
@@ -50,7 +54,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       : body.message;
     throw new ApiError(
       response.status === 403
-        ? 'This item cannot be requested.'
+        ? forbidden
         : (message ?? `Error ${response.status}`),
       response.status,
     );
@@ -67,7 +71,28 @@ export const submitRequest = (input: {
   proposedPickupAt: string;
   returnDueAt: string;
 }) =>
-  call<EquipmentRequest>('', { method: 'POST', body: JSON.stringify(input) });
+  call<EquipmentRequest>(
+    '',
+    { method: 'POST', body: JSON.stringify(input) },
+    'This item cannot be requested.',
+  );
+
+export const cancelRequest = (id: string, reason: string) =>
+  call<EquipmentRequest>(`/${id}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+
+// Resource Manager only; the server answers 403 to an Admin or Borrower (S05-06).
+export const changePickup = (
+  id: string,
+  input: { newPickupAt: string; expectedVersion: number },
+) =>
+  call<EquipmentRequest>(
+    `/${id}/pickup`,
+    { method: 'POST', body: JSON.stringify(input) },
+    'Only a Resource Manager can change the pickup.',
+  );
 
 export const decideRequest = (
   id: string,
