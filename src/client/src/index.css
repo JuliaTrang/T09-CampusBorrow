@@ -812,8 +812,10 @@ tr.selected td:first-child {
 }
 
 @media (max-width: 900px) {
+  /* The top bar keeps its own height; short pages must not stretch it. */
   .shell {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
 
   /* The sidebar becomes a top bar with a scrollable row of links. */
@@ -848,9 +850,16 @@ tr.selected td:first-child {
     display: flex;
     gap: 0.25rem;
     margin: 0 -1rem;
-    padding: 0 1rem 0.1rem;
+    padding: 0 2.5rem 0.35rem 1rem;
     overflow-x: auto;
-    scrollbar-width: none;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: thin;
+    /* The fade at the right edge shows that more links scroll into view. */
+    mask-image: linear-gradient(
+      to right,
+      #000 calc(100% - 2.5rem),
+      transparent
+    );
   }
 
   .nav-item {
