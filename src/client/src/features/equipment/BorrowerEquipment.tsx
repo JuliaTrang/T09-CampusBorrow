@@ -63,7 +63,7 @@ export function EquipmentCatalog({
                 <span className="hint">{usageText}</span>
               </div>
               <div className="item-controls">
-                <span className={`badge ${outOfService ? 'warn' : 'neutral'}`}>
+                <span className={`badge ${outOfService ? 'oos' : 'neutral'}`}>
                   Operational status:{' '}
                   {outOfService ? 'Out of service' : 'In service'}
                 </span>
@@ -168,7 +168,7 @@ export function RequestEquipmentForm({
           {item.code} {item.name}
         </h2>
         <div className="badges">
-          <span className={`badge ${outOfService ? 'warn' : ''}`}>
+          <span className={`badge ${outOfService ? 'oos' : ''}`.trim()}>
             {outOfService ? 'Out of service' : 'In service'}
           </span>
           <span className={`badge ${item.occupied ? 'warn' : ''}`}>

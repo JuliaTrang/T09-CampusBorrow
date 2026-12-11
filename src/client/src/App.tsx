@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   currentAccount,
   signOut,
@@ -78,11 +78,21 @@ function App() {
   const [authNotice, setAuthNotice] = useState('');
   const [requestNotice, setRequestNotice] = useState('');
 
+  const navRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     currentAccount()
       .then(setAccount)
       .catch(() => setAccount(null));
   }, []);
+
+  // On narrow screens the nav is a horizontal row; keep the active link visible.
+  useEffect(() => {
+    const link = navRef.current?.querySelector('[aria-current="page"]');
+    if (typeof link?.scrollIntoView === 'function') {
+      link.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+  }, [screen, account]);
 
   if (account === undefined) {
     return (
@@ -133,7 +143,7 @@ function App() {
           <span>CampusBorrow</span>
         </div>
         <span className="eyebrow">{roleLabel}</span>
-        <nav aria-label="Main navigation">
+        <nav aria-label="Main navigation" ref={navRef}>
           {MENU[account.role].map((item) => (
             <button
               key={item}

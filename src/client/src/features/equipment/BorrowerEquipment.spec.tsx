@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { mockFetch, sent } from '../../../test/fetch';
 import type { Item } from './api';
-import { RequestEquipmentForm } from './BorrowerEquipment';
+import { EquipmentCatalog, RequestEquipmentForm } from './BorrowerEquipment';
 
 const item: Item = {
   id: '6f1c2a10-0000-4000-8000-000000000003',
@@ -75,5 +75,38 @@ describe('S04 Request equipment', () => {
     expect(sent(fetchMock, 'POST')).toHaveLength(1);
     expect(onSubmitted).not.toHaveBeenCalled();
     expect(screen.queryByText(/Request submitted/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Out of service badge (S03, S04)', () => {
+  const broken: Item = {
+    ...item,
+    id: '6f1c2a10-0000-4000-8000-000000000004',
+    code: 'EQ-004',
+    name: 'Microphone Shure',
+    operationalStatus: 'OUT_OF_SERVICE',
+  };
+
+  it('has its own tone in the catalogue, not the Pending one', async () => {
+    mockFetch(() => ({ status: 200, body: [broken] }));
+    render(<EquipmentCatalog onSelect={() => {}} />);
+
+    const badge = await screen.findByText(/Out of service/);
+    expect(badge).toHaveClass('badge', 'oos');
+    expect(badge).not.toHaveClass('warn');
+  });
+
+  it('has its own tone on the request form, not the Pending one', () => {
+    render(
+      <RequestEquipmentForm
+        item={broken}
+        onBack={() => {}}
+        onSubmitted={() => {}}
+      />,
+    );
+
+    const badge = screen.getByText('Out of service');
+    expect(badge).toHaveClass('badge', 'oos');
+    expect(badge).not.toHaveClass('warn');
   });
 });
