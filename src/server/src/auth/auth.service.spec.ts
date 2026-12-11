@@ -63,3 +63,34 @@ describe('AuthService.login', () => {
     20000,
   );
 });
+
+describe('AuthService.logout', () => {
+  it('adds only this token to the denylist, until it expires', async () => {
+    const calls: unknown[] = [];
+    const service = new AuthService(
+      {
+        revokedToken: {
+          upsert: (args: unknown) => Promise.resolve(calls.push(args)),
+        },
+      } as unknown as PrismaService,
+      {} as Clock,
+      {} as AccountService,
+    );
+    const expiresAt = new Date('2026-12-15T08:00:00+07:00');
+    await service.logout({
+      id: 'a1',
+      username: 'bor_an',
+      displayName: 'An',
+      role: 'BORROWER',
+      jti: 'j1',
+      expiresAt,
+    });
+    expect(calls).toEqual([
+      {
+        where: { jti: 'j1' },
+        create: { jti: 'j1', accountId: 'a1', expiresAt },
+        update: {},
+      },
+    ]);
+  });
+});
