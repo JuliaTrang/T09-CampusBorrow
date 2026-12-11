@@ -3,8 +3,10 @@ import { signIn, type Account } from './api';
 
 // S01 Sign in (screen specification 6.2.1).
 export function LoginPage({
+  notice,
   onSignedIn,
 }: {
+  notice?: string;
   onSignedIn: (account: Account) => void;
 }) {
   const [identifier, setIdentifier] = useState('');
@@ -28,6 +30,11 @@ export function LoginPage({
   return (
     <main className="sign-in">
       <p className="title">CampusBorrow</p>
+      {notice && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
       <form className="card" onSubmit={submit}>
         <h1>Sign in</h1>
         <p className="hint">Sign in with your username or email.</p>
@@ -47,19 +54,22 @@ export function LoginPage({
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
+            placeholder="Enter your password"
             autoComplete="current-password"
             required
           />
         </label>
         <button
           className="btn"
+          type="submit"
           disabled={busy || !identifier.trim() || !password}
         >
           Sign in
         </button>
         {error && (
           <div className="alert" role="alert">
-            {error}
+            <strong>Unable to sign in</strong>
+            <p>{error}</p>
           </div>
         )}
       </form>
