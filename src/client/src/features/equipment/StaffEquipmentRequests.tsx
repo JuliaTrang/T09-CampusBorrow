@@ -88,10 +88,10 @@ export function StaffEquipmentRequests({ role }: { role: Role }) {
                     <span className="queue-main">
                       <RequestState request={request} />
                       <strong>
-                        {request.item.code} ? {request.item.name}
+                        {request.item.code} · {request.item.name}
                       </strong>
                       <span className="muted">
-                        {request.borrower} ? {shortId(request.id)}
+                        {request.borrower} · {shortId(request.id)}
                       </span>
                     </span>
                     <span className="queue-dates">
@@ -168,7 +168,7 @@ function SelectedItem({ request }: { request: EquipmentRequest }) {
         </h3>
         <p>
           <strong>Borrower:</strong> {request.borrower}{' '}
-          <span className="muted">? {shortId(request.id)}</span>
+          <span className="muted">· {shortId(request.id)}</span>
         </p>
         <p>
           <strong>Purpose:</strong> {request.purpose}
@@ -312,7 +312,7 @@ function ReviewPanel({
             maxLength={500}
           />
           <span className="hint">
-            Enter 1?500 characters after trimming. The Borrower will see this
+            Enter 1–500 characters after trimming. The Borrower will see this
             reason.
           </span>
         </label>

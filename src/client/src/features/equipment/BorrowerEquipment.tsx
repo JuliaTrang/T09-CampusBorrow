@@ -336,7 +336,7 @@ export function RequestEquipmentForm({
 
         {blockedError && (
           <div className="alert" role="alert">
-            <strong>Item unavailable ? Request blocked</strong>
+            <strong>Item unavailable · Request blocked</strong>
             <p>{blockedError}</p>
           </div>
         )}
