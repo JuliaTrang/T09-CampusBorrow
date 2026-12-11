@@ -18,7 +18,7 @@
     "build": "npm run build --workspaces --if-present",
     "format": "prettier --write src",
     "format:check": "prettier --check src",
-    "prepare": "husky",
+    "prepare": "husky || true",
     "test:cov": "npm run test:cov -w src/server",
     "test:int": "npm run test:int -w src/server",
     "db:migrate": "npm run db:migrate -w src/server",
