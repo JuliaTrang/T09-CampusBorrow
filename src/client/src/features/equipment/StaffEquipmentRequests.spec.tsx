@@ -39,7 +39,7 @@ describe('S05 decision panel', () => {
   it('sends the version the reviewer saw (expectedVersion)', async () => {
     const fetchMock = serve();
     jest.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<StaffEquipmentRequests />);
+    render(<StaffEquipmentRequests role="RESOURCE_MANAGER" />);
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Approve and reserve' }),
@@ -57,7 +57,7 @@ describe('S05 decision panel', () => {
   it('refuses a blank rejection reason without calling the server', async () => {
     const fetchMock = serve();
     const confirm = jest.spyOn(window, 'confirm');
-    render(<StaffEquipmentRequests />);
+    render(<StaffEquipmentRequests role="RESOURCE_MANAGER" />);
 
     fireEvent.change(
       await screen.findByPlaceholderText('Explain why the request is rejected'),
