@@ -33,6 +33,8 @@
   --bad-soft: #f9e5e2;
   --grey: #505760;
   --grey-soft: #e9e8e4;
+  --oos: #9a3d0c;
+  --oos-soft: #f8e7dc;
 
   --disabled-bg: #e4e2dc;
   --disabled-ink: #5a5f66;
@@ -474,8 +476,8 @@ textarea {
 }
 
 /* Status badges: text on its own soft field (AA).
-   ok = Approved / Not reserved, warn = Pending / Out of service /
-   Reserved, bad = Rejected, neutral = On loan / In service,
+   ok = Approved / Not reserved, warn = Pending / Reserved,
+   oos = Out of service, bad = Rejected, neutral = On loan / In service,
    muted = Cancelled / Expired. */
 .badge {
   display: inline-flex;
@@ -507,6 +509,16 @@ textarea {
 .badge.bad {
   background: var(--bad-soft);
   color: var(--bad);
+}
+
+/* Rust, not amber, and a square marker, so it never reads as Pending. */
+.badge.oos {
+  background: var(--oos-soft);
+  color: var(--oos);
+}
+
+.badge.oos::before {
+  border-radius: 1px;
 }
 
 .badge.neutral {
