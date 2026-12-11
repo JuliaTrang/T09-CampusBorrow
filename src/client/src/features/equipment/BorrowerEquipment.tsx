@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import {
   ApiError,
   cancelRequest,
@@ -20,6 +26,8 @@ export function EquipmentCatalog({
 }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [operationalStatus, setOperationalStatus] = useState('');
 
   useEffect(() => {
     listItems()
@@ -44,43 +52,112 @@ export function EquipmentCatalog({
     );
   }
 
+  const query = search.trim().toLowerCase();
+  const matches = items.filter(
+    (item) =>
+      (!operationalStatus || item.operationalStatus === operationalStatus) &&
+      `${item.code} ${item.name}`.toLowerCase().includes(query),
+  );
+
   return (
-    <section className="card" aria-label="Equipment catalogue">
-      <div className="catalog-list">
-        {items.map((item) => {
-          const outOfService = item.operationalStatus === 'OUT_OF_SERVICE';
-          const canRequest = !outOfService && !item.occupied;
-          const usageText = outOfService
-            ? 'Remains listed, but cannot accept new requests while out of service.'
-            : item.occupied
-              ? 'Equipment usage: Reserved or on loan'
-              : 'Equipment usage: Not reserved';
-          return (
-            <article className="catalog-item" key={item.id}>
-              <div className="item-info">
-                <span className="item-title">
-                  {item.code} {item.name}
-                </span>
-                <span className="hint">{usageText}</span>
-              </div>
-              <div className="item-controls">
-                <span className={`badge ${outOfService ? 'oos' : 'neutral'}`}>
-                  Operational status:{' '}
-                  {outOfService ? 'Out of service' : 'In service'}
-                </span>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={!canRequest}
-                  onClick={() => onSelect(item)}
-                >
-                  View equipment and request
-                </button>
-              </div>
-            </article>
-          );
-        })}
+    <section className="card catalogue" aria-label="Equipment catalogue">
+      <header className="panel-head">
+        <h2>Equipment</h2>
+        <span className="muted" role="status">
+          {matches.length} of {items.length} items
+        </span>
+      </header>
+      <div className="catalog-filters">
+        <label className="field">
+          Search code or name
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        <div className="field">
+          <label htmlFor="catalog-operational-status">Operational status</label>
+          <select
+            id="catalog-operational-status"
+            value={operationalStatus}
+            onChange={(event) => setOperationalStatus(event.target.value)}
+          >
+            <option value="">All statuses</option>
+            <option value="IN_SERVICE">In-service equipment</option>
+            <option value="OUT_OF_SERVICE">Out-of-service equipment</option>
+          </select>
+        </div>
       </div>
+      {matches.length === 0 ? (
+        <p className="empty">No equipment matches your filters.</p>
+      ) : (
+        <div
+          className="scroll-panel"
+          role="region"
+          aria-label="Equipment list"
+          tabIndex={0}
+        >
+          <table className="catalog-table" role="table">
+            <thead>
+              <tr>
+                <th scope="col">Equipment</th>
+                <th scope="col">Collection location</th>
+                <th scope="col">Operational status</th>
+                <th scope="col">Equipment usage</th>
+                <th scope="col">Request</th>
+              </tr>
+            </thead>
+            <tbody>
+              {matches.map((item) => {
+                const outOfService =
+                  item.operationalStatus === 'OUT_OF_SERVICE';
+                return (
+                  <tr key={item.id} role="row">
+                    <td role="cell">
+                      <span className="resource-code">{item.code}</span>
+                      <strong>{item.name}</strong>
+                    </td>
+                    <td role="cell">{item.location}</td>
+                    <td role="cell">
+                      <span
+                        className={`badge ${outOfService ? 'oos' : 'neutral'}`}
+                      >
+                        {outOfService ? 'Out of service' : 'In service'}
+                      </span>
+                    </td>
+                    <td role="cell">
+                      {outOfService ? (
+                        <span className="hint">
+                          Remains listed, but cannot accept new requests.
+                        </span>
+                      ) : (
+                        <span
+                          className={`badge ${item.occupied ? 'warn' : 'neutral'}`}
+                        >
+                          {item.occupied
+                            ? 'Reserved or on loan'
+                            : 'Not reserved'}
+                        </span>
+                      )}
+                    </td>
+                    <td role="cell">
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={outOfService || item.occupied}
+                        onClick={() => onSelect(item)}
+                      >
+                        View equipment and request
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
@@ -163,20 +240,9 @@ export function RequestEquipmentForm({
   }
 
   return (
-    <div className="columns">
-      <form className="card" onSubmit={submit} noValidate>
-        <h2>
-          {item.code} {item.name}
-        </h2>
-        <div className="badges">
-          <span className={`badge ${outOfService ? 'oos' : ''}`.trim()}>
-            {outOfService ? 'Out of service' : 'In service'}
-          </span>
-          <span className={`badge ${item.occupied ? 'warn' : ''}`}>
-            {item.occupied ? 'Reserved or on loan' : 'Not reserved'}
-          </span>
-        </div>
-        <p className="muted">Collection location: {item.location}</p>
+    <div className="columns form-columns">
+      <form className="card form-panel" onSubmit={submit} noValidate>
+        <h2>Request details</h2>
 
         <label className="field">
           Purpose *
@@ -188,26 +254,28 @@ export function RequestEquipmentForm({
           />
         </label>
 
-        <label className="field">
-          Proposed pickup *
-          <input
-            type="datetime-local"
-            value={pickup}
-            onChange={(event) => setPickup(event.target.value)}
-            required
-          />
-        </label>
+        <div className="input-pair">
+          <label className="field">
+            Proposed pickup *
+            <input
+              type="datetime-local"
+              value={pickup}
+              onChange={(event) => setPickup(event.target.value)}
+              required
+            />
+          </label>
 
-        <label className="field">
-          Return deadline *
-          <input
-            type="datetime-local"
-            value={returnDue}
-            min={pickup || undefined}
-            onChange={(event) => setReturnDue(event.target.value)}
-            required
-          />
-        </label>
+          <label className="field">
+            Return deadline *
+            <input
+              type="datetime-local"
+              value={returnDue}
+              min={pickup || undefined}
+              onChange={(event) => setReturnDue(event.target.value)}
+              required
+            />
+          </label>
+        </div>
 
         <p className="hint">
           Pickup must be in the future and before the return deadline.
@@ -233,20 +301,46 @@ export function RequestEquipmentForm({
         </div>
       </form>
 
-      {blockedError && (
-        <aside className="card" aria-label="Request blocked">
-          <h2>Item unavailable</h2>
+      <aside
+        className="card form-panel item-summary"
+        aria-label="Selected equipment"
+      >
+        <h2>Selected equipment</h2>
+        <div className="detail-title">
+          <h3>
+            {item.name} <span className="muted">{item.code}</span>
+          </h3>
+        </div>
+        <dl className="item-state">
+          <div>
+            <dt>Operational status</dt>
+            <dd>
+              <span className={`badge ${outOfService ? 'oos' : 'neutral'}`}>
+                {outOfService ? 'Out of service' : 'In service'}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>Equipment usage</dt>
+            <dd>
+              <span className={`badge ${item.occupied ? 'warn' : 'neutral'}`}>
+                {item.occupied ? 'Reserved or on loan' : 'Not reserved'}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>Collection location</dt>
+            <dd>{item.location}</dd>
+          </div>
+        </dl>
+
+        {blockedError && (
           <div className="alert" role="alert">
-            <strong>Request blocked</strong>
+            <strong>Item unavailable ? Request blocked</strong>
             <p>{blockedError}</p>
           </div>
-          <div className="actions">
-            <button className="btn outline" type="button" onClick={onBack}>
-              Back to catalogue
-            </button>
-          </div>
-        </aside>
-      )}
+        )}
+      </aside>
     </div>
   );
 }
@@ -300,7 +394,7 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
   useEffect(load, [load]);
 
   return (
-    <div className="stack">
+    <div className="workspace">
       {notice && !message && (
         <div className="notice success" role="status">
           <strong>Request submitted</strong>
@@ -333,10 +427,23 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
           <p className="empty">You have no equipment requests.</p>
         </section>
       ) : (
-        <div className="columns">
-          <section className="card">
-            <h2>Requests</h2>
-            <div className="request-list">
+        <div
+          className={`columns ${cancelling ? 'cancel-columns' : 'single-column'}`}
+        >
+          <section
+            className="card requests-panel"
+            aria-labelledby="my-requests-title"
+          >
+            <header className="panel-head">
+              <h2 id="my-requests-title">Requests</h2>
+              <span className="muted">{requests.length} requests</span>
+            </header>
+            <div
+              className="scroll-panel request-list"
+              role="region"
+              aria-label="Request list"
+              tabIndex={0}
+            >
               {requests.map((request) => {
                 const badge = statusBadge(request.status);
                 const pickupTime = show(
@@ -350,28 +457,49 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
                     key={request.id}
                   >
                     <div className="request-head">
-                      <span className="item-title">
-                        {shortId(request.id)} · {request.item.code}{' '}
-                        {request.item.name}
-                      </span>
                       <span className={`badge ${badge.tone}`.trim()}>
                         {badge.label}
                       </span>
-                    </div>
-                    <p className="request-times">
-                      <span>
-                        Pickup <strong>{pickupTime}</strong>
+                      <h3>
+                        {request.item.name}{' '}
+                        <span className="muted">{request.item.code}</span>
+                      </h3>
+                      <span className="resource-code">
+                        {shortId(request.id)}
                       </span>
-                      {request.collectBefore && (
-                        <span>
-                          Collect before{' '}
-                          <strong>{show(request.collectBefore)}</strong>
-                        </span>
+                      {cancellable(request) && (
+                        <button
+                          type="button"
+                          className="btn danger"
+                          aria-expanded={selected}
+                          aria-controls={
+                            selected ? 'cancel-request-panel' : undefined
+                          }
+                          onClick={() => {
+                            setCancelling(request);
+                            setMessage(null);
+                          }}
+                        >
+                          Cancel request
+                        </button>
                       )}
-                      <span>
-                        Return by <strong>{returnTime}</strong>
-                      </span>
-                    </p>
+                    </div>
+                    <dl className="dates">
+                      <div>
+                        <dt>Pickup</dt>
+                        <dd>{pickupTime}</dd>
+                      </div>
+                      {request.collectBefore && (
+                        <div className="collect">
+                          <dt>Collect before</dt>
+                          <dd>{show(request.collectBefore)}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Return deadline</dt>
+                        <dd>{returnTime}</dd>
+                      </div>
+                    </dl>
                     <p className="hint">{request.purpose}</p>
                     {request.status === 'APPROVED' && (
                       <p className="hint">
@@ -393,21 +521,13 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
                           {request.decisionReason}
                         </p>
                       )}
-                    {cancellable(request) && (
-                      <div className="actions">
-                        <button
-                          type="button"
-                          className="btn danger"
-                          aria-expanded={selected}
-                          onClick={() => {
-                            setCancelling(request);
-                            setMessage(null);
-                          }}
-                        >
-                          Cancel request
-                        </button>
-                      </div>
-                    )}
+                    {request.status === 'CANCELLED' &&
+                      request.cancellationReason && (
+                        <p className="decision-reason">
+                          <strong>Cancellation reason:</strong>{' '}
+                          {request.cancellationReason}
+                        </p>
+                      )}
                   </article>
                 );
               })}
@@ -450,6 +570,9 @@ function CancelPanel({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const label = `${shortId(request.id)} ${request.item.code} ${request.item.name}`;
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => heading.current?.focus(), []);
 
   async function confirm(event: FormEvent) {
     event.preventDefault();
@@ -487,12 +610,16 @@ function CancelPanel({
 
   return (
     <form
-      className="card"
+      id="cancel-request-panel"
+      className="card form-panel"
       aria-label="Confirm cancellation"
       onSubmit={confirm}
       noValidate
     >
-      <h2>Confirm cancellation · {label}</h2>
+      <h2 tabIndex={-1} ref={heading}>
+        Confirm cancellation
+      </h2>
+      <p className="muted">{label}</p>
       <label className="field">
         Current status
         <input value={statusBadge(request.status).label} readOnly />

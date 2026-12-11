@@ -142,7 +142,6 @@ function App() {
           </span>
           <span>CampusBorrow</span>
         </div>
-        <span className="eyebrow">{roleLabel}</span>
         <nav aria-label="Main navigation" ref={navRef}>
           {MENU[account.role].map((item) => (
             <button
@@ -198,9 +197,6 @@ function App() {
 
       <main className="content">
         <header className="page-head">
-          <span className={`eyebrow ${isStaff ? 'staff' : ''}`.trim()}>
-            {roleLabel}
-          </span>
           <h1>{heading}</h1>
           <p className="muted">Times shown in UTC+7</p>
         </header>

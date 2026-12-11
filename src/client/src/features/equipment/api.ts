@@ -17,6 +17,7 @@ export interface EquipmentRequest {
   returnDueAt: string;
   collectBefore: string | null;
   decisionReason: string | null;
+  cancellationReason?: string | null;
   borrower: string;
   item: { code: string; name: string };
   itemStatus?: string;
