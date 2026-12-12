@@ -1,0 +1,31 @@
+{
+  "name": "campusborrow",
+  "private": true,
+  "workspaces": [
+    "src/server",
+    "src/client"
+  ],
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,client \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm run start:dev -w src/server",
+    "dev:client": "npm run dev -w src/client",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "format": "prettier --write src",
+    "format:check": "prettier --check src",
+    "prepare": "husky",
+    "test:cov": "npm run test:cov -w src/server",
+    "test:int": "npm run test:int -w src/server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
+    "prettier": "^3.9.10"
+  }
+}

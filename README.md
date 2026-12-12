@@ -69,11 +69,23 @@ node node_modules/prettier/bin/prettier.cjs --config .github/docs-prettier.json 
 
 ## Setup
 
-> The application has not been scaffolded yet (WBS 5.1.1). Run commands will be added here with the scaffold.
-
-1. Install Node.js 24 LTS and Git.
+1. Install Node.js 24 LTS, Git and Docker Desktop.
 2. Clone the repository: `git clone https://github.com/JuliaTrang/T09-CampusBorrow.git`
-3. Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
+3. Install dependencies from the repository root: `npm install`. This also installs the Git pre-commit hook (lint, format, typecheck, unit tests) and generates the Prisma client.
+4. Start a local PostgreSQL: `docker run -d --name campusborrow-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`
+5. Copy `src/server/.env.example` to `src/server/.env`. For the local database, set `DATABASE_URL` and `DIRECT_URL` to `postgresql://postgres:postgres@localhost:5432/postgres`. Never commit `.env`.
+6. Start the API and the client with `npm run dev`: API at http://localhost:3000/api/health, client at http://localhost:5173 (it proxies `/api` to the API). `npm run dev:server` and `npm run dev:client` start one of them.
+
+| Command (repository root)                 | What it does                                      |
+| ----------------------------------------- | ------------------------------------------------- |
+| `npm run lint`                            | oxlint on server and client                       |
+| `npm run format` / `npm run format:check` | Prettier write / check on `src`                   |
+| `npm run typecheck`                       | TypeScript type check                             |
+| `npm test` / `npm run test:cov`           | Unit tests (Jest), without / with coverage        |
+| `npm run test:int`                        | Integration tests (Jest, Supertest, needs the DB) |
+| `npm run build`                           | Build server and client                           |
+
+CI (`.github/workflows/ci.yml`) runs the format check, lint, typecheck, unit tests with coverage, integration tests and build on every pull request. Playwright end-to-end tests are not added yet.
 
 ## Contributing
 
