@@ -3,8 +3,10 @@ import { signIn, type Account } from './api';
 
 // S01 Sign in (screen specification 6.2.1).
 export function LoginPage({
+  notice,
   onSignedIn,
 }: {
+  notice?: string;
   onSignedIn: (account: Account) => void;
 }) {
   const [identifier, setIdentifier] = useState('');
@@ -27,31 +29,49 @@ export function LoginPage({
 
   return (
     <main className="sign-in">
-      <h1>CampusBorrow</h1>
-      <form onSubmit={submit}>
-        <label>
+      <p className="title">CampusBorrow</p>
+      {notice && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
+      <form className="card" onSubmit={submit}>
+        <h1>Sign in</h1>
+        <p className="hint">Sign in with your username or email.</p>
+        <label className="field">
           Username or email
           <input
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
+            placeholder="Enter username or email"
             autoComplete="username"
             required
           />
         </label>
-        <label>
+        <label className="field">
           Password
           <input
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
+            placeholder="Enter your password"
             autoComplete="current-password"
             required
           />
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy || !identifier.trim() || !password}>
+        <button
+          className="btn"
+          type="submit"
+          disabled={busy || !identifier.trim() || !password}
+        >
           Sign in
         </button>
+        {error && (
+          <div className="alert" role="alert">
+            <strong>Unable to sign in</strong>
+            <p>{error}</p>
+          </div>
+        )}
       </form>
     </main>
   );

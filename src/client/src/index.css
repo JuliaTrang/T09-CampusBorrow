@@ -1,61 +1,899 @@
+/* Layout follows the PA3 Penpot screens (docs/design/penpot-t18).
+   Palette: warm stone neutrals, one ink-blue accent, and status colours
+   that each pass WCAG AA (4.5:1) as text on their own soft field.
+   Surfaces are separated by tone steps, not outlines or shadows. */
 :root {
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
+  /* Neutrals (warm stone) */
+  --ground: #f2f1ed;
+  --surface: #ffffff;
+  --surface-2: #f7f6f3;
+  --surface-2-hover: #f0eee9;
+  --surface-3: #ebe9e3;
+  --line: #d8d4cb;
+  --line-strong: #8f8a80;
+  --ink: #1b2026;
+  --ink-2: #4f5761;
+  --placeholder: #6a6f76;
+
+  /* Accent: university ink blue */
+  --accent: #1d4a6b;
+  --accent-hover: #163a55;
+  --accent-active: #102c41;
+  --accent-soft: #e4ecf2;
+  --accent-soft-hover: #d6e2eb;
+  --on-accent: #ffffff;
+
+  /* Status: text colour / soft field */
+  --ok: #1f6b45;
+  --ok-soft: #e2f0e7;
+  --pending: #8a5300;
+  --pending-soft: #fbefd9;
+  --bad: #a8261f;
+  --bad-hover: #8a1f19;
+  --bad-soft: #f9e5e2;
+  --grey: #505760;
+  --grey-soft: #e9e8e4;
+  --oos: #9a3d0c;
+  --oos-soft: #f8e7dc;
+
+  --disabled-bg: #e4e2dc;
+  --disabled-ink: #5a5f66;
+
+  --font-text:
+    'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-title:
+    Charter, 'Bitstream Charter', 'Iowan Old Style', 'Sitka Text', Cambria,
+    Georgia, serif;
+
+  --radius: 6px;
+  --radius-sm: 4px;
+  --ease: 140ms ease;
+
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--ground);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  padding: 1rem;
 }
 
-header,
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
+h1,
+h2,
+h3,
+p {
+  margin: 0;
 }
 
-header {
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid #ccc;
+/* Type: 36 serif title / 20 / 17 / 16 body / 14 secondary */
+h1 {
+  font-family: var(--font-title);
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
 }
 
-nav {
-  flex: 1;
+h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
-nav [aria-current='page'] {
-  font-weight: bold;
+h3 {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.35;
 }
 
-main {
-  padding: 1rem;
+:where(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.sign-in {
-  max-width: 20rem;
-  margin: 10vh auto;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
-.sign-in form,
-.sign-in label {
+/* App shell */
+.shell {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  height: 100vh;
+  padding: 1.5rem 1rem 1.25rem;
+  background: var(--surface);
+  overflow-y: auto;
 }
 
-.sign-in form {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.5rem;
+  padding: 0 0.5rem;
+  font-family: var(--font-title);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--ease),
+    color var(--ease);
+}
+
+.nav-item svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+}
+
+.nav-item:hover {
+  background: var(--surface-2);
+}
+
+.nav-item:active {
+  background: var(--surface-3);
+}
+
+.nav-item[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.nav-item[aria-current='page'] svg {
+  color: var(--accent);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: auto;
+  padding: 0.75rem 0.25rem 0;
+}
+
+.account .btn.small {
+  padding-inline: 0.75rem;
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.avatar.staff {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.account-info {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The full name is shown; a long one wraps instead of being cut. */
+.account strong {
+  display: block;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.account small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.content {
+  display: grid;
+  align-content: start;
+  gap: 1.75rem;
+  width: 100%;
+  max-width: 1100px;
+  padding: 2.5rem 3rem 4rem;
+}
+
+.page-head {
+  display: grid;
+  gap: 0.35rem;
+}
+
+/* The role line above the title: sentence case, not a tracked label. */
+.eyebrow {
+  color: var(--accent);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.sidebar .eyebrow {
+  margin-bottom: 0.25rem;
+  padding: 0 0.75rem;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.eyebrow.staff {
+  color: var(--ok);
+}
+
+.muted,
+.hint {
+  color: var(--ink-2);
+}
+
+.hint {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* Building blocks */
+.stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.card {
+  display: grid;
   gap: 1rem;
+  padding: 1.75rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 input,
-button {
+select,
+textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
-  padding: 0.4rem 0.6rem;
+  font-weight: 400;
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease);
 }
 
-[role='alert'] {
-  color: #b00020;
-  margin: 0;
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--ink-2);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+input:read-only {
+  border-color: transparent;
+  background: var(--surface-3);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder);
+}
+
+textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.actions.equal > .btn {
+  flex: 1 1 160px;
+}
+
+/* Buttons: flat fill, one small radius everywhere. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.55rem 1.35rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    color var(--ease);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.btn:active:not(:disabled) {
+  border-color: var(--accent-active);
+  background: var(--accent-active);
+}
+
+.btn:disabled {
+  border-color: var(--disabled-bg);
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  cursor: not-allowed;
+}
+
+.btn.outline {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+
+.btn.outline:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.btn.outline:active:not(:disabled) {
+  background: var(--accent-soft-hover);
+}
+
+.btn.outline:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--disabled-ink);
+}
+
+.btn.danger {
+  border-color: var(--bad);
+  background: transparent;
+  color: var(--bad);
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: var(--bad-soft);
+}
+
+.btn.danger:active:not(:disabled) {
+  border-color: var(--bad-hover);
+  color: var(--bad-hover);
+}
+
+.btn.danger:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--disabled-ink);
+}
+
+.btn.small {
+  min-height: 36px;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.875rem;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Status badges: text on its own soft field (AA).
+   ok = Approved / Not reserved, warn = Pending / Reserved,
+   oos = Out of service, bad = Rejected, neutral = On loan / In service,
+   muted = Cancelled / Expired. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 0.85rem;
+  font-weight: 650;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.badge::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge.warn {
+  background: var(--pending-soft);
+  color: var(--pending);
+}
+
+.badge.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* Rust, not amber, and a square marker, so it never reads as Pending. */
+.badge.oos {
+  background: var(--oos-soft);
+  color: var(--oos);
+}
+
+.badge.oos::before {
+  border-radius: 1px;
+}
+
+.badge.neutral {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge.muted {
+  background: var(--grey-soft);
+  color: var(--grey);
+}
+
+/* Messages: a soft field with a bold first line. */
+.alert,
+.notice {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+}
+
+.alert {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.notice {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.notice strong {
+  color: var(--accent);
+}
+
+.notice.success {
+  background: var(--ok-soft);
+}
+
+.notice.success strong {
+  color: var(--ok);
+}
+
+/* A band of ground colour instead of a hairline. */
+.divider {
+  height: 0.5rem;
+  margin: 0.25rem -1.75rem;
+  border: 0;
+  background: var(--ground);
+}
+
+/* Loading and empty states */
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 1rem 0;
+  color: var(--ink-2);
+}
+
+.loading::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  padding: 2.25rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+/* S03 Catalogue & S10 My requests: rows sit on a tone step inside the card. */
+.catalog-list,
+.request-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.catalog-item,
+.request-item {
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  transition: background var(--ease);
+}
+
+.catalog-item:hover,
+.request-item:hover {
+  background: var(--surface-2-hover);
+}
+
+/* Every row has the same layout: text shrinks and wraps on the left,
+   the badge and button stay together on the right. */
+.catalog-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  padding: 1.1rem 1.25rem;
+}
+
+.item-info {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.item-title {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.item-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.request-item {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.15rem 1.25rem;
+}
+
+.request-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.request-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+
+.request-times strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.decision-reason {
+  margin-top: 0.25rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: 0.9rem;
+}
+
+/* S05 Equipment requests: a real table keeps its row lines. */
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  padding: 0.6rem 0.85rem;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+td {
+  padding: 0.9rem 0.85rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  transition: background var(--ease);
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+tr.selected td,
+tbody tr.selected:hover td {
+  background: var(--accent-soft);
+}
+
+.cell-stack {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.facts .fact {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.fact {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.fact span {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.fact strong {
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.fact strong.good {
+  color: var(--ok);
+}
+
+.fact strong.warn {
+  color: var(--pending);
+}
+
+/* S01 Sign in */
+.sign-in {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1.75rem;
+  min-height: 100vh;
+  padding: 14vh 1rem 3rem;
+}
+
+.sign-in .title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--accent);
+  font-family: var(--font-title);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sign-in form {
+  padding: 2.25rem;
+}
+
+.sign-in form,
+.sign-in .notice {
+  width: min(440px, 100%);
+}
+
+@media (max-width: 900px) {
+  /* The top bar keeps its own height; short pages must not stretch it. */
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  /* The sidebar becomes a top bar with a scrollable row of links. */
+  .sidebar {
+    position: sticky;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+    height: auto;
+    padding: 0.75rem 1rem 0.5rem;
+    box-shadow: 0 1px 0 var(--line);
+    overflow: visible;
+  }
+
+  .brand {
+    margin: 0;
+    padding: 0;
+    font-size: 1.15rem;
+  }
+
+  .sidebar > .eyebrow {
+    display: none;
+  }
+
+  .sidebar nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    gap: 0.25rem;
+    margin: 0 -1rem;
+    padding: 0 2.5rem 0.35rem 1rem;
+    overflow-x: auto;
+    scroll-padding-inline: 1rem 2.5rem;
+    scrollbar-width: thin;
+    /* The fade at the right edge shows that more links scroll into view. */
+    mask-image: linear-gradient(
+      to right,
+      #000 calc(100% - 2.5rem),
+      transparent
+    );
+  }
+
+  .nav-item {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .account {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+  }
+
+  .account-info {
+    display: none;
+  }
+
+  .columns,
+  .facts,
+  .catalog-item {
+    grid-template-columns: 1fr;
+  }
+
+  .item-controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .content {
+    gap: 1.25rem;
+    padding: 1.25rem 1rem 2.5rem;
+  }
+
+  .card {
+    padding: 1.25rem;
+  }
+
+  /* 44 px touch targets on touch-sized screens. */
+  .btn.small {
+    min-height: 44px;
+  }
+
+  .divider {
+    margin-inline: -1.25rem;
+  }
+
+  h1 {
+    font-size: 1.85rem;
+  }
 }
