@@ -462,6 +462,14 @@ describe('Equipment requests (integration)', () => {
     }
   });
 
+  it('accepts the GET that Vercel Cron sends, with the same Bearer check', async () => {
+    const cron = () =>
+      request(app.getHttpServer()).get('/api/internal/jobs/expire');
+    await cron().expect(401);
+    await cron().set('Authorization', `Bearer ${randomUUID()}`).expect(401);
+    await cron().set('Authorization', `Bearer ${jobSecret}`).expect(200);
+  });
+
   it('saves a Pending request with history (TC-40)', async () => {
     const { id: resourceId } = await item();
     const response = await submit('bor1', resourceId).expect(201);
