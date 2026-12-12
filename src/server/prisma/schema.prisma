@@ -1,5 +1,6 @@
-// Models are added from the PA3 ERD (WBS 5.1.2).
-// Docs: https://pris.ly/d/prisma-schema
+// Tables, columns and enum names follow PA3 §5.2 and the PA3 kickoff glossary.
+// Constraints Prisma cannot express (CHECK, lower() and partial unique indexes,
+// the room exclusion constraint, triggers) are hand-written SQL in the migration.
 
 generator client {
   provider            = "prisma-client"
@@ -10,4 +11,287 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  BORROWER
+  RESOURCE_MANAGER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ResourceType {
+  EQUIPMENT
+  ROOM
+}
+
+enum Visibility {
+  VISIBLE
+  HIDDEN
+}
+
+enum OperationalStatus {
+  IN_SERVICE
+  OUT_OF_SERVICE
+}
+
+enum EquipmentRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  ON_LOAN
+  RETURNED
+}
+
+enum CancellationCause {
+  BORROWER
+  STAFF_OUT_OF_SERVICE
+  SYSTEM_EXPIRY
+}
+
+enum RoomBookingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum DaySession {
+  MORNING
+  AFTERNOON
+}
+
+enum TargetType {
+  ACCOUNT
+  RESOURCE
+  EQUIPMENT_REQUEST
+  ROOM_BOOKING
+}
+
+enum CorrectionOperation {
+  CO_01_VOID_HANDOVER
+  CO_02_VOID_RETURN
+  CO_03_FIX_EVENT_TIME
+  CO_04_VOID_ROOM_APPROVAL
+}
+
+enum HistoryEventType {
+  ACCOUNT_REGISTERED
+  ACCOUNT_CREATED
+  ACCOUNT_DEACTIVATED
+  ACCOUNT_REACTIVATED
+  ROLE_CHANGED
+  PASSWORD_RESET
+  RESOURCE_CREATED
+  RESOURCE_UPDATED
+  VISIBILITY_CHANGED
+  OPERATIONAL_STATUS_CHANGED
+  EQ_REQUEST_SUBMITTED
+  EQ_REQUEST_APPROVED
+  EQ_REQUEST_REJECTED
+  EQ_REQUEST_AUTO_REJECTED
+  PICKUP_CHANGED
+  EQ_REQUEST_CANCELLED
+  EQ_REQUEST_EXPIRED
+  HANDOVER_RECORDED
+  RETURN_RECORDED
+  BOOKING_SUBMITTED
+  BOOKING_APPROVED
+  BOOKING_REJECTED
+  BOOKING_CANCELLED
+  STATE_CORRECTED
+}
+
+model Account {
+  id           String        @id @default(uuid()) @db.Uuid
+  username     String        @db.VarChar(30)
+  email        String        @db.VarChar(254)
+  displayName  String        @map("display_name") @db.VarChar(100)
+  passwordHash String        @map("password_hash") @db.VarChar(255)
+  role         Role
+  status       AccountStatus
+  tokenVersion Int           @default(0) @map("token_version")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  revokedTokens      RevokedToken[]
+  equipmentRequests  EquipmentRequest[] @relation("equipmentBorrower")
+  decidedRequests    EquipmentRequest[] @relation("equipmentDecider")
+  handedOverRequests EquipmentRequest[] @relation("equipmentHandover")
+  returnedRequests   EquipmentRequest[] @relation("equipmentReturn")
+  roomBookings       RoomBooking[]      @relation("roomBorrower")
+  decidedBookings    RoomBooking[]      @relation("roomDecider")
+  historyEvents      HistoryEvent[]
+  corrections        StateCorrection[]
+
+  @@map("accounts")
+}
+
+model RevokedToken {
+  jti       String   @id @db.Uuid
+  accountId String   @map("account_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([expiresAt], map: "ix_revoked_tokens_expires")
+  @@index([accountId], map: "ix_revoked_tokens_account")
+  @@map("revoked_tokens")
+}
+
+model Resource {
+  id                 String            @id @default(uuid()) @db.Uuid
+  code               String            @db.VarChar(30)
+  type               ResourceType
+  name               String            @db.VarChar(100)
+  location           String            @db.VarChar(200)
+  description        String            @default("") @db.VarChar(2000)
+  visibility         Visibility        @default(HIDDEN)
+  operationalStatus  OperationalStatus @default(OUT_OF_SERVICE) @map("operational_status")
+  outOfServiceReason String?           @default("Awaiting readiness confirmation") @map("out_of_service_reason") @db.VarChar(500)
+  capacity           Int?
+  version            Int               @default(1)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  equipmentRequests EquipmentRequest[]
+  roomBookings      RoomBooking[]
+  historyEvents     HistoryEvent[]
+
+  @@map("resources")
+}
+
+model EquipmentRequest {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  borrowerId         String                 @map("borrower_id") @db.Uuid
+  resourceId         String                 @map("resource_id") @db.Uuid
+  purpose            String                 @db.VarChar(500)
+  proposedPickupAt   DateTime               @map("proposed_pickup_at") @db.Timestamptz(3)
+  confirmedPickupAt  DateTime?              @map("confirmed_pickup_at") @db.Timestamptz(3)
+  returnDueAt        DateTime               @map("return_due_at") @db.Timestamptz(3)
+  status             EquipmentRequestStatus @default(PENDING)
+  decidedBy          String?                @map("decided_by") @db.Uuid
+  decidedAt          DateTime?              @map("decided_at") @db.Timestamptz(3)
+  decisionReason     String?                @map("decision_reason") @db.VarChar(500)
+  handedOverAt       DateTime?              @map("handed_over_at") @db.Timestamptz(3)
+  handedOverBy       String?                @map("handed_over_by") @db.Uuid
+  returnedAt         DateTime?              @map("returned_at") @db.Timestamptz(3)
+  returnedBy         String?                @map("returned_by") @db.Uuid
+  cancellationCause  CancellationCause?     @map("cancellation_cause")
+  cancellationReason String?                @map("cancellation_reason") @db.VarChar(500)
+  version            Int                    @default(1)
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  borrower   Account  @relation("equipmentBorrower", fields: [borrowerId], references: [id])
+  resource   Resource @relation(fields: [resourceId], references: [id])
+  decider    Account? @relation("equipmentDecider", fields: [decidedBy], references: [id])
+  handoverBy Account? @relation("equipmentHandover", fields: [handedOverBy], references: [id])
+  returnBy   Account? @relation("equipmentReturn", fields: [returnedBy], references: [id])
+
+  @@index([borrowerId, status, createdAt(sort: Desc)], map: "ix_eq_borrower_status_created")
+  @@index([resourceId, status, createdAt(sort: Desc)], map: "ix_eq_resource_status_created")
+  @@index([status, createdAt], map: "ix_eq_status_created")
+  @@map("equipment_requests")
+}
+
+model Period {
+  code      String     @id @db.VarChar(2)
+  session   DaySession
+  startTime DateTime   @map("start_time") @db.Time(0)
+  endTime   DateTime   @map("end_time") @db.Time(0)
+  seq       Int        @unique
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  firstOfBookings RoomBooking[] @relation("firstPeriod")
+  lastOfBookings  RoomBooking[] @relation("lastPeriod")
+
+  @@map("periods")
+}
+
+model RoomBooking {
+  id                 String            @id @default(uuid()) @db.Uuid
+  borrowerId         String            @map("borrower_id") @db.Uuid
+  resourceId         String            @map("resource_id") @db.Uuid
+  bookingDate        DateTime          @map("booking_date") @db.Date
+  firstPeriod        String            @map("first_period") @db.VarChar(2)
+  lastPeriod         String            @map("last_period") @db.VarChar(2)
+  startAt            DateTime          @map("start_at") @db.Timestamptz(3)
+  endAt              DateTime          @map("end_at") @db.Timestamptz(3)
+  headcount          Int
+  purpose            String            @db.VarChar(500)
+  status             RoomBookingStatus @default(PENDING)
+  decidedBy          String?           @map("decided_by") @db.Uuid
+  decidedAt          DateTime?         @map("decided_at") @db.Timestamptz(3)
+  decisionReason     String?           @map("decision_reason") @db.VarChar(500)
+  cancellationReason String?           @map("cancellation_reason") @db.VarChar(500)
+  version            Int               @default(1)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  borrower Account  @relation("roomBorrower", fields: [borrowerId], references: [id])
+  resource Resource @relation(fields: [resourceId], references: [id])
+  decider  Account? @relation("roomDecider", fields: [decidedBy], references: [id])
+  first    Period   @relation("firstPeriod", fields: [firstPeriod], references: [code])
+  last     Period   @relation("lastPeriod", fields: [lastPeriod], references: [code])
+
+  @@index([resourceId, bookingDate, status], map: "ix_room_resource_date_status")
+  @@index([status, createdAt], map: "ix_room_status_created")
+  @@index([borrowerId, status, createdAt(sort: Desc)], map: "ix_room_borrower_status_created")
+  @@map("room_bookings")
+}
+
+model HistoryEvent {
+  id         String           @id @default(uuid()) @db.Uuid
+  eventType  HistoryEventType @map("event_type")
+  actorId    String?          @map("actor_id") @db.Uuid
+  actorRole  Role?            @map("actor_role")
+  targetType TargetType       @map("target_type")
+  targetId   String           @map("target_id") @db.Uuid
+  resourceId String?          @map("resource_id") @db.Uuid
+  fromState  String?          @map("from_state") @db.VarChar(30)
+  toState    String?          @map("to_state") @db.VarChar(30)
+  reason     String?          @db.VarChar(500)
+  details    Json?
+  occurredAt DateTime         @map("occurred_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  actor      Account?         @relation(fields: [actorId], references: [id])
+  resource   Resource?        @relation(fields: [resourceId], references: [id])
+  correction StateCorrection?
+
+  @@index([targetType, targetId, occurredAt(sort: Desc)], map: "ix_history_target_occurred")
+  @@index([actorId, occurredAt(sort: Desc)], map: "ix_history_actor_occurred")
+  @@index([resourceId, occurredAt(sort: Desc)], map: "ix_history_resource_occurred")
+  @@map("history_events")
+}
+
+model StateCorrection {
+  id             String              @id @default(uuid()) @db.Uuid
+  operationCode  CorrectionOperation @map("operation_code")
+  adminId        String              @map("admin_id") @db.Uuid
+  historyEventId String              @unique @map("history_event_id") @db.Uuid
+  targetType     TargetType          @map("target_type")
+  targetId       String              @map("target_id") @db.Uuid
+  before         Json
+  after          Json
+  reason         String              @db.VarChar(500)
+  appliedAt      DateTime            @map("applied_at") @db.Timestamptz(3)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  admin        Account      @relation(fields: [adminId], references: [id])
+  historyEvent HistoryEvent @relation(fields: [historyEventId], references: [id])
+
+  @@index([targetType, targetId, appliedAt(sort: Desc)], map: "ix_state_correction_target")
+  @@map("state_corrections")
 }
