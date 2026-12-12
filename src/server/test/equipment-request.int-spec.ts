@@ -12,6 +12,7 @@ import { AUTO_REJECT_REASON } from '../src/equipment-loan/rules.js';
 import { setupApp } from '../src/setup-app.js';
 
 process.env.JWT_SECRET ??= randomUUID();
+const jobSecret = randomUUID();
 
 const password = 'correct horse battery';
 const run = randomUUID().slice(0, 6);
@@ -25,8 +26,10 @@ describe('Equipment requests (integration)', () => {
   let prisma: PrismaService;
   let now = T0;
   const cookies: Record<string, string> = {};
+  const previousJobSecret = process.env.JOB_SECRET;
 
   beforeAll(async () => {
+    process.env.JOB_SECRET = jobSecret;
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Clock)
       .useValue({ now: () => now })
@@ -42,6 +45,7 @@ describe('Equipment requests (integration)', () => {
       ['bor2', 'BORROWER'],
       ['rm1', 'RESOURCE_MANAGER'],
       ['rm2', 'RESOURCE_MANAGER'],
+      ['admin', 'ADMIN'],
       ...Array.from({ length: 20 }, (_, i) => [`c${i}`, 'BORROWER']),
     ] as [string, Role][];
     for (const [name, role] of accounts) {
@@ -63,7 +67,11 @@ describe('Equipment requests (integration)', () => {
     }
   }, 120000);
 
-  afterAll(() => app.close());
+  afterAll(async () => {
+    if (previousJobSecret === undefined) delete process.env.JOB_SECRET;
+    else process.env.JOB_SECRET = previousJobSecret;
+    await app.close();
+  });
   afterEach(() => {
     now = T0;
   });
@@ -107,6 +115,352 @@ describe('Equipment requests (integration)', () => {
       confirmedPickupAt: hours(24),
       expectedVersion: version,
     });
+
+  const postAction = (action: string, who: string, id: string, body: object) =>
+    request(app.getHttpServer())
+      .post(`/api/equipment-requests/${id}/${action}`)
+      .set('Cookie', cookies[who])
+      .send(body);
+
+  const pickup = (
+    who: string,
+    id: string,
+    newPickupAt = hours(4),
+    expectedVersion = 2,
+  ) => postAction('pickup', who, id, { newPickupAt, expectedVersion });
+
+  const cancel = (who: string, id: string, reason?: string) =>
+    postAction('cancel', who, id, { reason });
+
+  async function reserve(
+    resourceId: string,
+    confirmedPickupAt = hours(2),
+    returnDueAt = hours(48),
+  ) {
+    const { body } = await submit('bor1', resourceId, {
+      proposedPickupAt: confirmedPickupAt,
+      returnDueAt,
+    }).expect(201);
+    await decide('rm1', body.id, {
+      decision: 'APPROVE',
+      confirmedPickupAt,
+      expectedVersion: 1,
+    }).expect(201);
+    return body.id as string;
+  }
+
+  const stored = (id: string) =>
+    prisma.equipmentRequest.findUniqueOrThrow({ where: { id } });
+
+  const events = (id: string) =>
+    prisma.historyEvent.findMany({ where: { targetId: id } });
+
+  const sweep = () =>
+    request(app.getHttpServer()).post('/api/internal/jobs/expire');
+
+  it('changes the pickup, preserves occupancy and records the old and new times (TC-55)', async () => {
+    const { id: resourceId } = await item();
+    const id = await reserve(resourceId);
+
+    const { body } = await pickup('rm1', id).expect(201);
+    expect(body).toMatchObject({
+      status: 'APPROVED',
+      resourceId,
+      version: 3,
+      confirmedPickupAt: hours(4),
+      returnDueAt: hours(48),
+      collectBefore: hours(28),
+    });
+    expect(await events(id)).toContainEqual(
+      expect.objectContaining({
+        eventType: 'PICKUP_CHANGED',
+        actorRole: 'RESOURCE_MANAGER',
+        fromState: 'APPROVED',
+        toState: 'APPROVED',
+        details: { oldPickupAt: hours(2), newPickupAt: hours(4) },
+      }),
+    );
+    await submit('bor2', resourceId).expect(409);
+    await pickup('rm1', id, hours(5), 2).expect(409);
+  });
+
+  it('denies Admin and Borrower pickup changes (TC-56)', async () => {
+    const { id: resourceId } = await item();
+    const id = await reserve(resourceId);
+    await pickup('admin', id).expect(403);
+    await pickup('bor1', id).expect(403);
+    expect(await stored(id)).toMatchObject({ version: 2 });
+  });
+
+  it.each(['ON_LOAN', 'CANCELLED'] as const)(
+    'returns 409 when changing a %s request (TC-57)',
+    async (status) => {
+      const { id: resourceId } = await item();
+      const id = await reserve(resourceId);
+      const { decidedBy } = await stored(id);
+      await prisma.equipmentRequest.update({
+        where: { id },
+        data: {
+          status,
+          ...(status === 'ON_LOAN'
+            ? { handedOverAt: new Date(hours(2)), handedOverBy: decidedBy }
+            : { cancellationCause: 'SYSTEM_EXPIRY' }),
+        },
+      });
+      await pickup('rm1', id).expect(409);
+      expect(await stored(id)).toMatchObject({ status, version: 2 });
+    },
+  );
+
+  it('rejects pickup at either equality boundary (TC-58)', async () => {
+    const { id: resourceId } = await item();
+    const id = await reserve(resourceId);
+    await pickup('rm1', id, hours(0)).expect(400);
+    await pickup('rm1', id, hours(48)).expect(400);
+    expect(await stored(id)).toMatchObject({ version: 2 });
+  });
+
+  it.each([
+    ['pickup', 'rm1', { newPickupAt: hours(21), expectedVersion: 2 }],
+    ['cancel', 'bor1', { reason: 'Plans changed' }],
+  ] as const)(
+    'commits expiry at the cutoff before refusing %s (TC-69, TC-70)',
+    async (action, who, body) => {
+      const { id: resourceId } = await item();
+      const id = await reserve(resourceId, hours(2), hours(20));
+      now = new Date(hours(20));
+
+      await postAction(action, who, id, body).expect(409);
+      await postAction(action, who, id, body).expect(409);
+      expect(await stored(id)).toMatchObject({
+        status: 'CANCELLED',
+        cancellationCause: 'SYSTEM_EXPIRY',
+        cancellationReason: null,
+        version: 3,
+      });
+      const history = await events(id);
+      expect(history.map((event) => event.eventType).sort()).toEqual([
+        'EQ_REQUEST_APPROVED',
+        'EQ_REQUEST_EXPIRED',
+        'EQ_REQUEST_SUBMITTED',
+      ]);
+      expect(history).toContainEqual(
+        expect.objectContaining({
+          eventType: 'EQ_REQUEST_EXPIRED',
+          actorId: null,
+          details: { expiryAt: hours(20) },
+        }),
+      );
+    },
+  );
+
+  it.each(['x', 'x'.repeat(500)])(
+    'allows the owner to cancel Pending with a reason of length %# (TC-60)',
+    async (reason) => {
+      const { id: resourceId } = await item();
+      const { body } = await submit('bor1', resourceId).expect(201);
+      const result = await cancel('bor1', body.id, ` ${reason} `).expect(201);
+      expect(result.body).toMatchObject({
+        status: 'CANCELLED',
+        cancellationCause: 'BORROWER',
+        cancellationReason: reason,
+        version: 2,
+      });
+      expect(await events(body.id)).toContainEqual(
+        expect.objectContaining({
+          eventType: 'EQ_REQUEST_CANCELLED',
+          fromState: 'PENDING',
+          reason,
+          actorRole: 'BORROWER',
+        }),
+      );
+    },
+  );
+
+  it('denies another Borrower and refuses missing or invalid reasons (TC-61, TC-62)', async () => {
+    const { id: resourceId } = await item();
+    const { body } = await submit('bor1', resourceId).expect(201);
+    await cancel('bor2', body.id, 'Plans changed').expect(403);
+    for (const reason of [undefined, ' ', 'x'.repeat(501)]) {
+      await cancel('bor1', body.id, reason).expect(400);
+    }
+    expect(await stored(body.id)).toMatchObject({
+      status: 'PENDING',
+      version: 1,
+    });
+    expect(await events(body.id)).toHaveLength(1);
+  });
+
+  it.each(['ON_LOAN', 'RETURNED', 'REJECTED', 'CANCELLED'] as const)(
+    'refuses cancellation from %s (TC-63)',
+    async (status) => {
+      const { id: resourceId } = await item();
+      const id = await reserve(resourceId);
+      const { decidedBy } = await stored(id);
+      await prisma.equipmentRequest.update({
+        where: { id },
+        data: {
+          status,
+          handedOverAt:
+            status === 'ON_LOAN' || status === 'RETURNED'
+              ? new Date(hours(2))
+              : null,
+          handedOverBy:
+            status === 'ON_LOAN' || status === 'RETURNED' ? decidedBy : null,
+          returnedAt: status === 'RETURNED' ? new Date(hours(3)) : null,
+          returnedBy: status === 'RETURNED' ? decidedBy : null,
+          cancellationCause: status === 'CANCELLED' ? 'SYSTEM_EXPIRY' : null,
+        },
+      });
+      await cancel('bor1', id, 'Plans changed').expect(409);
+      expect(await stored(id)).toMatchObject({ status, version: 2 });
+      expect(await events(id)).toHaveLength(2);
+    },
+  );
+
+  it.each(['rm1', 'admin'])(
+    'allows staff %s to cancel an approved reservation only when the item is out of service (TC-64, TC-65)',
+    async (who) => {
+      const { id: resourceId } = await item();
+      const id = await reserve(resourceId);
+      await cancel(who, id, 'Damaged').expect(409);
+      await prisma.resource.update({
+        where: { id: resourceId },
+        data: {
+          operationalStatus: 'OUT_OF_SERVICE',
+          outOfServiceReason: 'Damaged',
+        },
+      });
+      await cancel(who, id, ' ').expect(400);
+      const { body } = await cancel(who, id, ' Damaged ').expect(201);
+      expect(body).toMatchObject({
+        status: 'CANCELLED',
+        cancellationCause: 'STAFF_OUT_OF_SERVICE',
+        cancellationReason: 'Damaged',
+        version: 3,
+      });
+    },
+  );
+
+  it('releases only the cancelled reservation and leaves auto-rejections closed (TC-66)', async () => {
+    const { id: resourceId } = await item();
+    const competitor = (await submit('bor2', resourceId).expect(201)).body;
+    const reserved = await reserve(resourceId);
+    const otherResource = await item();
+    const other = await reserve(otherResource.id);
+
+    await cancel('bor1', reserved, 'Plans changed').expect(201);
+    expect(await stored(reserved)).toMatchObject({
+      status: 'CANCELLED',
+      cancellationCause: 'BORROWER',
+    });
+    expect(await stored(competitor.id)).toMatchObject({ status: 'REJECTED' });
+    expect(await stored(other)).toMatchObject({ status: 'APPROVED' });
+    await submit('bor2', resourceId).expect(201);
+  });
+
+  it('cancels a Pending request while expiring another Borrower’s reservation', async () => {
+    const { id: resourceId } = await item();
+    const reserved = await reserve(resourceId, hours(2), hours(20));
+    const borrower = await prisma.account.findFirstOrThrow({
+      where: { username: `bor2_${run}` },
+    });
+    // Normal submission is blocked by the reservation, so seed the coexistence directly.
+    const pending = await prisma.equipmentRequest.create({
+      data: {
+        borrowerId: borrower.id,
+        resourceId,
+        purpose: 'Seminar presentation',
+        proposedPickupAt: new Date(hours(21)),
+        returnDueAt: new Date(hours(23)),
+      },
+    });
+    now = new Date(hours(20));
+
+    const { body } = await cancel('bor2', pending.id, 'Plans changed').expect(
+      201,
+    );
+    expect(body).toMatchObject({
+      status: 'CANCELLED',
+      cancellationCause: 'BORROWER',
+    });
+    expect(await stored(reserved)).toMatchObject({
+      status: 'CANCELLED',
+      cancellationCause: 'SYSTEM_EXPIRY',
+    });
+    expect(await events(reserved)).toContainEqual(
+      expect.objectContaining({
+        eventType: 'EQ_REQUEST_EXPIRED',
+        actorId: null,
+      }),
+    );
+  });
+
+  it('requires the job secret and sweeps the return and 24-hour cutoffs exactly once (TC-67, TC-70)', async () => {
+    const capped = await reserve((await item()).id, hours(2), hours(20));
+    const uncapped = await reserve((await item()).id);
+    const future = await reserve((await item()).id, hours(28));
+    const { borrowerId } = await stored(capped);
+    const expiredToken = randomUUID();
+    const activeToken = randomUUID();
+    await prisma.revokedToken.createMany({
+      data: [
+        {
+          accountId: borrowerId,
+          jti: expiredToken,
+          expiresAt: new Date(hours(26)),
+        },
+        {
+          accountId: borrowerId,
+          jti: activeToken,
+          expiresAt: new Date(hours(27)),
+        },
+      ],
+    });
+    now = new Date(Date.parse(hours(20)) - 1);
+    await sweep().set('Authorization', `Bearer ${jobSecret}`).expect(200);
+    expect(await stored(capped)).toMatchObject({ status: 'APPROVED' });
+    now = new Date(hours(26));
+
+    await sweep().expect(401);
+    await sweep().set('Cookie', cookies.admin).expect(401);
+    await sweep().set('Authorization', `Bearer ${randomUUID()}`).expect(401);
+    delete process.env.JOB_SECRET;
+    try {
+      await sweep().set('Authorization', `Bearer ${jobSecret}`).expect(401);
+    } finally {
+      process.env.JOB_SECRET = jobSecret;
+    }
+    expect(await stored(capped)).toMatchObject({ status: 'APPROVED' });
+
+    await sweep().set('Authorization', `Bearer ${jobSecret}`).expect(200);
+    for (const id of [capped, uncapped]) {
+      expect(await stored(id)).toMatchObject({
+        status: 'CANCELLED',
+        cancellationCause: 'SYSTEM_EXPIRY',
+        version: 3,
+      });
+    }
+    expect(await stored(future)).toMatchObject({ status: 'APPROVED' });
+    expect(
+      await prisma.revokedToken.findMany({
+        where: { jti: { in: [expiredToken, activeToken] } },
+        select: { jti: true },
+      }),
+    ).toEqual([{ jti: activeToken }]);
+
+    await sweep().set('Authorization', `Bearer ${jobSecret}`).expect(200, {
+      expired: 0,
+      revokedTokensDeleted: 0,
+    });
+    for (const id of [capped, uncapped]) {
+      expect(
+        (await events(id)).filter(
+          (event) => event.eventType === 'EQ_REQUEST_EXPIRED',
+        ),
+      ).toHaveLength(1);
+    }
+  });
 
   it('saves a Pending request with history (TC-40)', async () => {
     const { id: resourceId } = await item();
@@ -295,5 +649,56 @@ describe('Equipment requests (integration)', () => {
       itemStatus: 'IN_SERVICE',
       itemOccupancy: null,
     });
+  });
+
+  it('lists uncollected reservations for staff after the Pending queue', async () => {
+    const reserved = await reserve((await item()).id);
+    const { body: pending } = await submit('bor2', (await item()).id).expect(
+      201,
+    );
+    const queue = await request(app.getHttpServer())
+      .get('/api/equipment-requests')
+      .set('Cookie', cookies.rm1)
+      .expect(200);
+    const statuses: string[] = queue.body.map(
+      (r: { status: string }) => r.status,
+    );
+    expect(queue.body).toContainEqual(
+      expect.objectContaining({ id: reserved, status: 'APPROVED' }),
+    );
+    expect(queue.body).toContainEqual(
+      expect.objectContaining({ id: pending.id, status: 'PENDING' }),
+    );
+    expect(statuses.lastIndexOf('PENDING')).toBeLessThan(
+      statuses.indexOf('APPROVED'),
+    );
+  });
+
+  it('shows a reservation as Expired at Collect before without writing state or history', async () => {
+    const id = await reserve((await item()).id, hours(2), hours(20));
+    const list = () =>
+      request(app.getHttpServer())
+        .get('/api/equipment-requests')
+        .set('Cookie', cookies.bor1)
+        .expect(200);
+    now = new Date(Date.parse(hours(20)) - 1);
+    expect((await list()).body).toContainEqual(
+      expect.objectContaining({ id, status: 'APPROVED' }),
+    );
+
+    now = new Date(hours(20));
+    expect((await list()).body).toContainEqual(
+      expect.objectContaining({
+        id,
+        status: 'EXPIRED',
+        collectBefore: hours(20),
+      }),
+    );
+    expect(await stored(id)).toMatchObject({
+      status: 'APPROVED',
+      cancellationCause: null,
+      version: 2,
+    });
+    expect(await events(id)).toHaveLength(2);
   });
 });

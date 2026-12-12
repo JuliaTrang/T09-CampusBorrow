@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { Role } from '../auth/api';
 import {
+  ApiError,
+  changePickup,
   collectBeforePreview,
   decideRequest,
   listRequests,
@@ -16,22 +19,18 @@ function occupancyLabel(occupancy?: string | null): string {
   return 'Not reserved';
 }
 
-// S05 Equipment requests: the Pending queue, oldest first (screen specification 6.2.3).
-export function StaffEquipmentRequests() {
+// S05 Equipment requests: the Pending queue, oldest first (screen specification 6.2.3),
+// and for the Resource Manager the uncollected reservations whose pickup can change (S05-06).
+export function StaffEquipmentRequests({ role }: { role: Role }) {
   const [requests, setRequests] = useState<EquipmentRequest[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<ReactNode>(null);
 
   const load = useCallback(() => {
     listRequests()
       .then((loaded) => {
         setRequests(loaded);
-        setSelectedId((current) =>
-          current && loaded.some((item) => item.id === current)
-            ? current
-            : (loaded[0]?.id ?? null),
-        );
         setError('');
       })
       .catch((failure: Error) => setError(failure.message));
@@ -50,127 +49,152 @@ export function StaffEquipmentRequests() {
   }
   if (!requests) return <p className="loading">Loading…</p>;
 
-  if (requests.length === 0) {
-    return (
-      <div className="stack">
-        {notice && (
-          <div className="notice" role="status">
-            {notice}
-          </div>
-        )}
-        <section className="card">
-          <h2>Pending requests</h2>
-          <p className="empty">No requests to display.</p>
-        </section>
-      </div>
-    );
-  }
-
+  const queue = requests.filter(
+    (request) =>
+      request.status === 'PENDING' ||
+      (role === 'RESOURCE_MANAGER' && request.status === 'APPROVED'),
+  );
   const selected =
-    requests.find((item) => item.id === selectedId) ?? requests[0];
-  const inService = selected.itemStatus === 'IN_SERVICE';
-  const occupied = Boolean(selected.itemOccupancy);
+    queue.find((request) => request.id === selectedId) ?? queue[0];
 
   return (
-    <div className="stack">
-      {notice && (
-        <div className="notice" role="status">
-          {notice}
-        </div>
-      )}
-
-      <div className="columns">
-        <section className="card">
-          <h2>Pending requests</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Request / Borrower</th>
-                  <th>Equipment / Purpose</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((request) => {
-                  const isSelected = request.id === selected.id;
-                  return (
-                    <tr
-                      key={request.id}
-                      className={isSelected ? 'selected' : undefined}
-                    >
-                      <td>
-                        <div className="cell-stack">
-                          <span>
-                            <strong>{shortId(request.id)}</strong> ·{' '}
-                            {request.borrower}
-                          </span>
-                          <span className="hint">
-                            Return {show(request.returnDueAt)}
-                          </span>
-                          <button
-                            type="button"
-                            className="btn outline small"
-                            aria-pressed={isSelected}
-                            onClick={() => {
-                              setSelectedId(request.id);
-                              setNotice('');
-                            }}
-                          >
-                            Review request
-                          </button>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="cell-stack">
-                          <strong>
-                            {request.item.code} {request.item.name}
-                          </strong>
-                          <span className="hint">{request.purpose}</span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <p className="hint">
-            Approval reserves the item and rejects competing Pending requests
-            for the same item.
-          </p>
-
-          <hr className="divider" />
-
-          <h3>
-            Selected item: {selected.item.code} {selected.item.name}
-          </h3>
-          <div className="facts">
-            <div className="fact">
-              <span>Operational status</span>
-              <strong className={inService ? 'good' : 'warn'}>
-                {inService ? 'In service' : 'Out of service'}
-              </strong>
-            </div>
-            <div className="fact">
-              <span>Occupancy</span>
-              <strong className={occupied ? 'warn' : 'good'}>
-                {occupancyLabel(selected.itemOccupancy)}
-              </strong>
-            </div>
-          </div>
+    <div className="workspace">
+      {notice}
+      <div className="columns staff-columns">
+        <section className="card queue-panel" aria-labelledby="queue-title">
+          <header className="panel-head">
+            <h2 id="queue-title">Request queue</h2>
+            <span className="muted">{queue.length} requests</span>
+          </header>
+          {queue.length === 0 ? (
+            <p className="empty">No requests to display.</p>
+          ) : (
+            <ul
+              className="scroll-panel queue-list"
+              aria-label="Request queue"
+              tabIndex={0}
+            >
+              {queue.map((request) => (
+                <li key={request.id}>
+                  <button
+                    type="button"
+                    className="queue-row"
+                    aria-pressed={request.id === selected?.id}
+                    onClick={() => {
+                      setSelectedId(request.id);
+                      setNotice(null);
+                    }}
+                  >
+                    <span className="queue-main">
+                      <RequestState request={request} />
+                      <strong>
+                        {request.item.code} · {request.item.name}
+                      </strong>
+                      <span className="muted">
+                        {request.borrower} · {shortId(request.id)}
+                      </span>
+                    </span>
+                    <span className="queue-dates">
+                      <span>
+                        <span className="muted">Pickup</span>{' '}
+                        {show(
+                          request.confirmedPickupAt ?? request.proposedPickupAt,
+                        )}
+                      </span>
+                      <span>
+                        <span className="muted">Return</span>{' '}
+                        {show(request.returnDueAt)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
-        <ReviewPanel
-          key={`${selected.id}-${selected.version}`}
-          request={selected}
-          onDecided={(message) => {
-            setNotice(message);
-            load();
-          }}
-        />
+        {selected &&
+          (selected.status === 'PENDING' ? (
+            <ReviewPanel
+              key={`${selected.id}-${selected.version}`}
+              request={selected}
+              onDecided={(message) => {
+                setNotice(
+                  <div className="notice success" role="status">
+                    {message}
+                  </div>,
+                );
+                setSelectedId(null);
+                load();
+              }}
+            />
+          ) : (
+            <section className="card detail-panel" aria-label="Change pickup">
+              <header className="panel-head">
+                <h2>Change pickup (RM only)</h2>
+                <RequestState request={selected} />
+              </header>
+              <ChangePickupForm
+                key={`${selected.id}-${selected.version}`}
+                request={selected}
+                onResult={(result) => {
+                  setNotice(result);
+                  load();
+                }}
+              />
+            </section>
+          ))}
       </div>
     </div>
+  );
+}
+
+function RequestState({ request }: { request: EquipmentRequest }) {
+  return request.status === 'PENDING' ? (
+    <span className="badge warn">Pending</span>
+  ) : (
+    <span className="badge">Approved</span>
+  );
+}
+
+function SelectedItem({ request }: { request: EquipmentRequest }) {
+  const inService = request.itemStatus === 'IN_SERVICE';
+
+  return (
+    <>
+      <div className="detail-title">
+        <h3>
+          {request.item.name} <span className="muted">{request.item.code}</span>
+        </h3>
+        <p>
+          <strong>Borrower:</strong> {request.borrower}{' '}
+          <span className="muted">· {shortId(request.id)}</span>
+        </p>
+        <p>
+          <strong>Purpose:</strong> {request.purpose}
+        </p>
+      </div>
+      <dl className="item-state">
+        <div>
+          <dt>Operational status</dt>
+          <dd>
+            <span className={`badge ${inService ? 'neutral' : 'oos'}`}>
+              {inService ? 'In service' : 'Out of service'}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Occupancy</dt>
+          <dd>
+            <span
+              className={`badge ${request.itemOccupancy ? 'warn' : 'neutral'}`}
+            >
+              {occupancyLabel(request.itemOccupancy)}
+            </span>
+          </dd>
+        </div>
+      </dl>
+    </>
   );
 }
 
@@ -243,78 +267,224 @@ function ReviewPanel({
   }
 
   return (
-    <aside className="card" aria-label="Review selected request">
-      <h2>Review selected request</h2>
-      <div className="badges">
-        <span className="badge warn">Pending</span>
+    <aside className="card detail-panel" aria-label="Review selected request">
+      <header className="panel-head">
+        <h2>Review selected request</h2>
+        <RequestState request={request} />
+      </header>
+      <div className="panel-body scroll-panel">
+        <SelectedItem request={request} />
+
+        <dl className="dates">
+          <div>
+            <dt>Proposed pickup</dt>
+            <dd>{show(request.proposedPickupAt)}</dd>
+          </div>
+          <div className="collect">
+            <dt>Collect before (preview)</dt>
+            <dd>{show(previewIso)}</dd>
+          </div>
+          <div>
+            <dt>Return deadline (read-only)</dt>
+            <dd>{show(request.returnDueAt)}</dd>
+          </div>
+        </dl>
+
+        <label className="field">
+          Confirmed pickup *
+          <input
+            type="datetime-local"
+            value={pickup}
+            onChange={(event) => setPickup(event.target.value)}
+            required
+          />
+          <span className="hint">
+            Recalculated from the selected pickup on approval.
+          </span>
+        </label>
+
+        <label className="field">
+          Rejection reason * when rejecting
+          <textarea
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder="Explain why the request is rejected"
+            maxLength={500}
+          />
+          <span className="hint">
+            Enter 1–500 characters after trimming. The Borrower will see this
+            reason.
+          </span>
+        </label>
       </div>
 
-      <div className="fact">
-        <span>Proposed pickup</span>
-        <strong>{show(request.proposedPickupAt)}</strong>
-      </div>
-
-      <label className="field">
-        Confirmed pickup *
-        <input
-          type="datetime-local"
-          value={pickup}
-          onChange={(event) => setPickup(event.target.value)}
-          required
-        />
-      </label>
-
-      <div className="fact">
-        <span>Return deadline (read-only)</span>
-        <strong>{show(request.returnDueAt)}</strong>
-      </div>
-
-      <div className="fact">
-        <span>Collect before (preview)</span>
-        <strong className="good">{show(previewIso)}</strong>
+      <footer className="panel-foot">
+        {error && (
+          <div className="alert" role="alert">
+            {error}
+          </div>
+        )}
         <p className="hint">
-          Recalculated from the selected pickup on approval.
+          Approval reserves the item and rejects competing Pending requests for
+          the same item.
         </p>
-      </div>
-
-      <label className="field">
-        Rejection reason * when rejecting
-        <textarea
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          placeholder="Explain why the request is rejected"
-          maxLength={500}
-        />
-        <span className="hint">
-          Enter 1–500 characters after trimming. The Borrower will see this
-          reason.
-        </span>
-      </label>
-
-      {error && (
-        <div className="alert" role="alert">
-          {error}
+        <div className="actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => decide('APPROVE')}
+          >
+            Approve and reserve
+          </button>
+          <button
+            type="button"
+            className="btn danger"
+            disabled={busy}
+            onClick={() => decide('REJECT')}
+          >
+            Reject
+          </button>
         </div>
-      )}
-
-      <div className="actions">
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() => decide('APPROVE')}
-        >
-          Approve and reserve
-        </button>
-        <button
-          type="button"
-          className="btn danger"
-          disabled={busy}
-          onClick={() => decide('REJECT')}
-        >
-          Reject
-        </button>
-      </div>
+      </footer>
     </aside>
+  );
+}
+
+// S05-06 Change pickup: RM only, Approved and uncollected, replacement > now and < return deadline.
+function ChangePickupForm({
+  request,
+  onResult,
+}: {
+  request: EquipmentRequest;
+  onResult: (result: ReactNode) => void;
+}) {
+  const [pickup, setPickup] = useState(() =>
+    toUtc7Input(request.confirmedPickupAt ?? request.proposedPickupAt),
+  );
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const previewIso = collectBeforePreview(pickup, request.returnDueAt);
+  const label = `${request.item.code} ${request.item.name}`;
+
+  async function change() {
+    setError('');
+    const pickupIso = toIso(pickup);
+    if (!pickupIso) {
+      setError('Enter a valid new pickup date and time.');
+      return;
+    }
+    if (new Date(pickupIso).getTime() <= Date.now()) {
+      setError('New pickup must be in the future.');
+      return;
+    }
+    if (
+      new Date(pickupIso).getTime() >= new Date(request.returnDueAt).getTime()
+    ) {
+      setError('New pickup must be before the return deadline.');
+      return;
+    }
+    if (
+      !window.confirm(
+        `Change the pickup of ${shortId(request.id)} ${label} for ${request.borrower} to ${show(pickupIso)} (UTC+7)? The reservation is kept.`,
+      )
+    ) {
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const changed = await changePickup(request.id, {
+        newPickupAt: pickupIso,
+        expectedVersion: request.version,
+      });
+      onResult(
+        <div className="notice success" role="status">
+          <strong>Pickup changed · {label} · Approved</strong>
+          <p>
+            Confirmed pickup: {show(changed.confirmedPickupAt)} · Collect
+            before: {show(changed.collectBefore)} · Return deadline:{' '}
+            {show(changed.returnDueAt)}. The existing reservation is retained.
+          </p>
+        </div>,
+      );
+    } catch (failure) {
+      // 409: the request changed or expired meanwhile; reload to show its current state.
+      if (failure instanceof ApiError && failure.status === 409) {
+        onResult(
+          <div className="alert" role="alert">
+            <strong>Pickup not changed</strong>
+            <p>{failure.message} The list has been reloaded.</p>
+          </div>,
+        );
+        return;
+      }
+      setError((failure as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="panel-body scroll-panel">
+        <SelectedItem request={request} />
+        <dl className="dates">
+          <div>
+            <dt>Confirmed pickup</dt>
+            <dd>{show(request.confirmedPickupAt)}</dd>
+          </div>
+          <div className="collect">
+            <dt>Collect before</dt>
+            <dd>{show(request.collectBefore)}</dd>
+          </div>
+          <div>
+            <dt>Return deadline</dt>
+            <dd>{show(request.returnDueAt)}</dd>
+          </div>
+        </dl>
+        <p className="hint">
+          Proposed pickup: {show(request.proposedPickupAt)}
+        </p>
+        <label className="field">
+          New confirmed pickup *
+          <input
+            type="datetime-local"
+            value={pickup}
+            onChange={(event) => setPickup(event.target.value)}
+            required
+          />
+        </label>
+        <div className="collect pickup-preview">
+          <span>Collect before (preview)</span>
+          <strong>{show(previewIso)}</strong>
+          <p className="hint">
+            Earlier of pickup + 24 hours and return deadline. Admin and Borrower
+            cannot change pickup.
+          </p>
+        </div>
+      </div>
+
+      <footer className="panel-foot">
+        {error && (
+          <div className="alert" role="alert">
+            {error}
+          </div>
+        )}
+        <p className="hint">
+          Only while Approved, uncollected and not expired. Replacement must be
+          in the future and before return.
+        </p>
+        <div className="actions">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={change}
+          >
+            Change pickup
+          </button>
+        </div>
+      </footer>
+    </>
   );
 }

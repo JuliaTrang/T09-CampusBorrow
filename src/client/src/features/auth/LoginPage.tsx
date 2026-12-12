@@ -29,7 +29,7 @@ export function LoginPage({
 
   return (
     <main className="sign-in">
-      <p className="title">CampusBorrow</p>
+      <p className="brand">CampusBorrow</p>
       {notice && (
         <div className="notice" role="status">
           {notice}

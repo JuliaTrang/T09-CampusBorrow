@@ -30,7 +30,7 @@ export interface DecisionInput {
   expectedVersion?: unknown;
 }
 
-// CMP-04 EquipmentRequestService (PA3 4.3 C2), operations submit, decide, expireIfDue.
+// CMP-04 EquipmentRequestService (PA3 4.3 C2).
 @Injectable()
 export class EquipmentRequestService {
   constructor(
@@ -118,10 +118,7 @@ export class EquipmentRequestService {
     const reason = approve
       ? undefined
       : requireText(input.reason, 'Rejection reason');
-    const found = await this.prisma.equipmentRequest.findUnique({
-      where: { id: requestId },
-    });
-    if (!found) throw new NotFoundException();
+    const found = await this.findRequest(requestId);
 
     const now = this.clock.now();
     const pickup = approve
@@ -220,19 +217,127 @@ export class EquipmentRequestService {
     });
   }
 
+  async cancel(requestId: string, reasonInput: unknown, actor: Principal) {
+    const reason = requireText(reasonInput, 'Cancellation reason');
+    const found = await this.findRequest(requestId);
+    const borrower = actor.role === 'BORROWER';
+    if (borrower && found.borrowerId !== actor.id) {
+      throw new ForbiddenException();
+    }
+
+    const updated = await this.run(async (tx) => {
+      const item = await this.resources.lock(found.resourceId, tx);
+      const now = this.clock.now();
+      if ((await this.expireIfDue(found.resourceId, tx, now)) === requestId)
+        return new ConflictException('The reservation has expired.');
+
+      const request = await tx.equipmentRequest.findUniqueOrThrow({
+        where: { id: requestId },
+      });
+      const reserved = request.status === 'APPROVED' && !request.handedOverAt;
+      const allowed = borrower
+        ? request.status === 'PENDING' || reserved
+        : reserved && item?.operationalStatus === 'OUT_OF_SERVICE';
+      if (!allowed)
+        return new ConflictException('This request cannot be cancelled.');
+
+      const cause = borrower ? 'BORROWER' : 'STAFF_OUT_OF_SERVICE';
+      const cancelled = await tx.equipmentRequest.update({
+        where: { id: requestId },
+        data: {
+          status: 'CANCELLED',
+          cancellationCause: cause,
+          cancellationReason: reason,
+          version: { increment: 1 },
+        },
+      });
+      await this.history.append(tx, {
+        eventType: 'EQ_REQUEST_CANCELLED',
+        actor,
+        targetType: 'EQUIPMENT_REQUEST',
+        targetId: requestId,
+        resourceId: found.resourceId,
+        fromState: request.status,
+        toState: 'CANCELLED',
+        reason,
+        details: { cancellationCause: cause },
+        occurredAt: now,
+      });
+      return cancelled;
+    });
+    // The lock transaction must commit the system event before refusing the action.
+    if (updated instanceof ConflictException) throw updated;
+    return updated;
+  }
+
+  async changePickup(
+    requestId: string,
+    newPickupAt: unknown,
+    expectedVersion: unknown,
+    actor: Principal,
+  ) {
+    if (actor.role !== 'RESOURCE_MANAGER') throw new ForbiddenException();
+    const pickup = requireInstant(newPickupAt, 'New pickup');
+    const found = await this.findRequest(requestId);
+
+    const updated = await this.run(async (tx) => {
+      await this.resources.lock(found.resourceId, tx);
+      const now = this.clock.now();
+      if ((await this.expireIfDue(found.resourceId, tx, now)) === requestId)
+        return new ConflictException('The reservation has expired.');
+
+      const request = await tx.equipmentRequest.findUniqueOrThrow({
+        where: { id: requestId },
+      });
+      if (
+        request.status !== 'APPROVED' ||
+        request.handedOverAt ||
+        !request.confirmedPickupAt ||
+        request.version !== expectedVersion
+      ) {
+        return new ConflictException(
+          'This request changed. Reload and try again.',
+        );
+      }
+      requirePickupWindow(now, pickup, request.returnDueAt);
+
+      const changed = await tx.equipmentRequest.update({
+        where: { id: requestId },
+        data: { confirmedPickupAt: pickup, version: { increment: 1 } },
+      });
+      const collectBefore = expiryAt(pickup, request.returnDueAt);
+      await this.history.append(tx, {
+        eventType: 'PICKUP_CHANGED',
+        actor,
+        targetType: 'EQUIPMENT_REQUEST',
+        targetId: requestId,
+        resourceId: found.resourceId,
+        fromState: 'APPROVED',
+        toState: 'APPROVED',
+        details: {
+          oldPickupAt: request.confirmedPickupAt,
+          newPickupAt: pickup,
+        },
+        occurredAt: now,
+      });
+      return { ...changed, collectBefore };
+    });
+    if (updated instanceof ConflictException) throw updated;
+    return updated;
+  }
+
   // Cancels the item's uncollected reservation once Collect before has passed (ADR-005).
   // The caller holds the resources row lock.
-  async expireIfDue(resourceId: string, tx: Tx) {
-    const now = this.clock.now();
+  async expireIfDue(resourceId: string, tx: Tx, now = this.clock.now()) {
     const reservation = await tx.equipmentRequest.findFirst({
-      where: { resourceId, status: 'APPROVED' },
+      where: { resourceId, status: 'APPROVED', handedOverAt: null },
     });
-    if (!reservation?.confirmedPickupAt) return;
+    if (!reservation?.confirmedPickupAt) return null;
     const expiry = expiryAt(
       reservation.confirmedPickupAt,
       reservation.returnDueAt,
     );
-    if (now < expiry) return;
+    if (now < expiry) return null;
 
     await tx.equipmentRequest.update({
       where: { id: reservation.id },
@@ -253,13 +358,42 @@ export class EquipmentRequestService {
       details: { expiryAt: expiry },
       occurredAt: now,
     });
+    return reservation.id;
   }
 
-  // Borrowers see their own requests; staff see the queue, oldest first (UC-11, UC-21).
+  async sweepExpired() {
+    const now = this.clock.now();
+    const reservations = await this.prisma.equipmentRequest.findMany({
+      where: { status: 'APPROVED', handedOverAt: null },
+      select: { resourceId: true, confirmedPickupAt: true, returnDueAt: true },
+    });
+    let expired = 0;
+    for (const { resourceId, confirmedPickupAt, returnDueAt } of reservations) {
+      if (
+        confirmedPickupAt &&
+        now >= expiryAt(confirmedPickupAt, returnDueAt) &&
+        (await this.expireIfDueAlone(resourceId))
+      ) {
+        expired++;
+      }
+    }
+    return expired;
+  }
+
+  // Borrowers see their own requests; staff see the Pending queue, then uncollected
+  // reservations, each oldest first (UC-11, UC-12, UC-21).
   async list(actor: Principal) {
     const own = actor.role === 'BORROWER';
     const requests = await this.prisma.equipmentRequest.findMany({
-      where: own ? { borrowerId: actor.id } : { status: 'PENDING' },
+      where: own
+        ? { borrowerId: actor.id }
+        : {
+            OR: [
+              { status: 'PENDING' },
+              // Uncollected reservations, for the RM pickup change (UC-12).
+              { status: 'APPROVED', handedOverAt: null },
+            ],
+          },
       orderBy: { createdAt: own ? 'desc' : 'asc' },
       include: {
         borrower: { select: { displayName: true } },
@@ -277,29 +411,45 @@ export class EquipmentRequestService {
         },
       },
     });
-    return requests.map(({ resource, borrower, ...request }) => ({
-      id: request.id,
-      status: request.status,
-      version: request.version,
-      purpose: request.purpose,
-      proposedPickupAt: request.proposedPickupAt,
-      confirmedPickupAt: request.confirmedPickupAt,
-      returnDueAt: request.returnDueAt,
-      collectBefore:
+    // Staff see the Pending queue first; the sort is stable, so each group stays oldest first.
+    if (!own) {
+      requests.sort(
+        (a, b) =>
+          Number(b.status === 'PENDING') - Number(a.status === 'PENDING'),
+      );
+    }
+    const now = this.clock.now();
+    return requests.map(({ resource, borrower, ...request }) => {
+      const collectBefore =
         request.confirmedPickupAt &&
-        expiryAt(request.confirmedPickupAt, request.returnDueAt),
-      decisionReason: request.decisionReason,
-      borrower: borrower.displayName,
-      item: { code: resource.code, name: resource.name },
-      // Staff only: Borrowers do not see another Borrower's occupancy (S04-01).
-      ...(own
-        ? {}
-        : {
-            itemVisibility: resource.visibility,
-            itemStatus: resource.operationalStatus,
-            itemOccupancy: resource.equipmentRequests[0]?.status ?? null,
-          }),
-    }));
+        expiryAt(request.confirmedPickupAt, request.returnDueAt);
+      const expired =
+        request.status === 'APPROVED' &&
+        !request.handedOverAt &&
+        collectBefore &&
+        now >= collectBefore;
+      return {
+        id: request.id,
+        status: expired ? 'EXPIRED' : request.status,
+        version: request.version,
+        purpose: request.purpose,
+        proposedPickupAt: request.proposedPickupAt,
+        confirmedPickupAt: request.confirmedPickupAt,
+        returnDueAt: request.returnDueAt,
+        collectBefore,
+        decisionReason: request.decisionReason,
+        borrower: borrower.displayName,
+        item: { code: resource.code, name: resource.name },
+        // Staff only: Borrowers do not see another Borrower's occupancy (S04-01).
+        ...(own
+          ? {}
+          : {
+              itemVisibility: resource.visibility,
+              itemStatus: resource.operationalStatus,
+              itemOccupancy: resource.equipmentRequests[0]?.status ?? null,
+            }),
+      };
+    });
   }
 
   private occupied(resourceId: string, tx: Tx) {
@@ -309,10 +459,18 @@ export class EquipmentRequestService {
   }
 
   private async expireIfDueAlone(resourceId: string) {
-    await this.prisma.$transaction(async (tx) => {
-      if (await this.resources.lock(resourceId, tx))
-        await this.expireIfDue(resourceId, tx);
+    return this.run(async (tx) => {
+      if (!(await this.resources.lock(resourceId, tx))) return null;
+      return this.expireIfDue(resourceId, tx);
     });
+  }
+
+  private async findRequest(id: string) {
+    const request = await this.prisma.equipmentRequest.findUnique({
+      where: { id },
+    });
+    if (!request) throw new NotFoundException();
+    return request;
   }
 
   // A unique index hit means a concurrent request won (ADR-004): 409, never 500.

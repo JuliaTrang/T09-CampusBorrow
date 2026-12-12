@@ -36,10 +36,20 @@ afterEach(() => {
 });
 
 describe('S05 decision panel', () => {
+  it('renders the queue separator and rejection hint punctuation', async () => {
+    serve();
+    render(<StaffEquipmentRequests role="RESOURCE_MANAGER" />);
+
+    expect(
+      await screen.findByRole('button', { name: /EQ-002 · Camera Canon/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Enter 1–500 characters/)).toBeInTheDocument();
+  });
+
   it('sends the version the reviewer saw (expectedVersion)', async () => {
     const fetchMock = serve();
     jest.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<StaffEquipmentRequests />);
+    render(<StaffEquipmentRequests role="RESOURCE_MANAGER" />);
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Approve and reserve' }),
@@ -57,7 +67,7 @@ describe('S05 decision panel', () => {
   it('refuses a blank rejection reason without calling the server', async () => {
     const fetchMock = serve();
     const confirm = jest.spyOn(window, 'confirm');
-    render(<StaffEquipmentRequests />);
+    render(<StaffEquipmentRequests role="RESOURCE_MANAGER" />);
 
     fireEvent.change(
       await screen.findByPlaceholderText('Explain why the request is rejected'),

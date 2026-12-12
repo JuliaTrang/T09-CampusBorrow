@@ -49,4 +49,30 @@ export class EquipmentRequestController {
   ) {
     return this.requests.decide(id, body ?? {}, user);
   }
+
+  @Roles('BORROWER', 'RESOURCE_MANAGER', 'ADMIN')
+  @Post(':id/cancel')
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { reason?: unknown } | undefined,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.requests.cancel(id, body?.reason, user);
+  }
+
+  @Roles('RESOURCE_MANAGER')
+  @Post(':id/pickup')
+  changePickup(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body()
+    body: { newPickupAt?: unknown; expectedVersion?: unknown } | undefined,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.requests.changePickup(
+      id,
+      body?.newPickupAt,
+      body?.expectedVersion,
+      user,
+    );
+  }
 }
