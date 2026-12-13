@@ -27,7 +27,19 @@ const prisma = new PrismaService();
 try {
   const passwordHash = await hashPassword(password);
   for (const [username, displayName, role] of accounts) {
-    if (await prisma.account.findFirst({ where: { username } })) continue;
+    // Usernames and codes are unique ignoring case, so look them up that way.
+    const existing = await prisma.account.findFirst({
+      where: { username: { equals: username, mode: 'insensitive' } },
+    });
+    if (existing) {
+      // Never overwrite real data; say so when it cannot play its demo role.
+      if (existing.role !== role) {
+        console.warn(
+          `Account ${username} exists as ${existing.role}, not ${role}.`,
+        );
+      }
+      continue;
+    }
     await prisma.$transaction(async (tx) => {
       const account = await tx.account.create({
         data: {
@@ -52,7 +64,12 @@ try {
     console.log(`Account ${username} created.`);
   }
   for (const [code, name, outOfServiceReason] of items) {
-    if (await prisma.resource.findFirst({ where: { code } })) continue;
+    if (
+      await prisma.resource.findFirst({
+        where: { code: { equals: code, mode: 'insensitive' } },
+      })
+    )
+      continue;
     await prisma.$transaction(async (tx) => {
       const resource = await tx.resource.create({
         data: {
