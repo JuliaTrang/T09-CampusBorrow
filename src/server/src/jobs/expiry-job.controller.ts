@@ -1,6 +1,5 @@
 import {
   Controller,
-  Get,
   Headers,
   HttpCode,
   Post,
@@ -19,14 +18,6 @@ export class ExpiryJobController {
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
   ) {}
-
-  // Vercel Cron calls with GET and `Authorization: Bearer $CRON_SECRET`;
-  // CRON_SECRET is set to the same value as JOB_SECRET.
-  @Public()
-  @Get('expire')
-  cron(@Headers('authorization') authorization?: string) {
-    return this.expire(authorization);
-  }
 
   @Public()
   @Post('expire')
