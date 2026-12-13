@@ -1,11 +1,16 @@
 import { Injectable } from '@nestjs/common';
+import { Clock } from '../common/clock.js';
 import { PrismaService } from '../common/prisma.service.js';
 import type { Tx } from '../common/tx.js';
+import { occupiesAt } from '../equipment-loan/rules.js';
 
 // Part of CMP-03 needed by equipment loans. Catalog management (WBS 5.2.1) adds the rest.
 @Injectable()
 export class ResourceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly clock: Clock,
+  ) {}
 
   // Every change to an item's occupancy locks its row first (ADR-004).
   async lock(id: string, tx: Tx) {
@@ -26,13 +31,14 @@ export class ResourceService {
         operationalStatus: true,
         equipmentRequests: {
           where: { status: { in: ['APPROVED', 'ON_LOAN'] } },
-          select: { status: true },
+          select: { status: true, confirmedPickupAt: true, returnDueAt: true },
         },
       },
     });
+    const now = this.clock.now();
     return items.map(({ equipmentRequests, ...item }) => ({
       ...item,
-      occupied: equipmentRequests.length > 0,
+      occupied: equipmentRequests.some((r) => occupiesAt(r, now)),
     }));
   }
 }
