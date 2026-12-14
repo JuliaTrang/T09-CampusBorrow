@@ -700,7 +700,7 @@ describe('EquipmentRequestService.sweepExpired', () => {
 describe('EquipmentRequestService.list', () => {
   const joinFields = {
     borrower: { displayName: borrower.displayName },
-    resource: { ...item, equipmentRequests: [{ status: 'APPROVED' }] },
+    resource: { ...item, equipmentRequests: [approved] },
   };
 
   it('shows due reservations as EXPIRED only in the borrower response', async () => {
@@ -756,6 +756,21 @@ describe('EquipmentRequestService.list', () => {
       itemOccupancy: 'APPROVED',
     });
     expect(rows[1]).toHaveProperty('itemOccupancy', null);
+  });
+
+  it('does not show staff an Approved reservation past its expiry as occupying', async () => {
+    const { service, db } = setup();
+    db.findMany.mockResolvedValue([
+      {
+        ...pending,
+        ...joinFields,
+        resource: { ...item, equipmentRequests: [due] },
+      },
+    ]);
+
+    const rows = await service.list(manager);
+
+    expect(rows[0]).toHaveProperty('itemOccupancy', null);
     expect(db.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         orderBy: { createdAt: 'asc' },
