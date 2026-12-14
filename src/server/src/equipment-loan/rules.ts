@@ -10,9 +10,18 @@ export function requireText(value: unknown, field: string, max = 500): string {
   return text;
 }
 
+// ISO 8601 with an explicit offset; a bare local time is ambiguous (ADR-005).
+const ISO_INSTANT =
+  /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+
 export function requireInstant(value: unknown, field: string): Date {
-  const date = typeof value === 'string' ? new Date(value) : new Date(NaN);
-  if (Number.isNaN(date.getTime())) {
+  const match = typeof value === 'string' ? ISO_INSTANT.exec(value) : null;
+  const date = match ? new Date(match[0]) : new Date(NaN);
+  // Date rolls 30 February over into March, so check the day exists.
+  const lastDay = match
+    ? new Date(Date.UTC(Number(match[1]), Number(match[2]), 0)).getUTCDate()
+    : 0;
+  if (Number.isNaN(date.getTime()) || Number(match?.[3]) > lastDay) {
     throw new BadRequestException(`${field} must be a valid date and time.`);
   }
   return date;
@@ -34,6 +43,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function expiryAt(confirmedPickupAt: Date, returnDueAt: Date): Date {
   return new Date(
     Math.min(confirmedPickupAt.getTime() + DAY_MS, returnDueAt.getTime()),
+  );
+}
+
+// An Approved reservation stops occupying at its expiry, even before the sweep
+// stores it, so read views agree with the lazy expiry (ADR-005).
+export function occupiesAt(
+  request: {
+    status: string;
+    confirmedPickupAt: Date | null;
+    returnDueAt: Date;
+  },
+  now: Date,
+): boolean {
+  if (request.status === 'ON_LOAN') return true;
+  if (request.status !== 'APPROVED') return false;
+  return (
+    !request.confirmedPickupAt ||
+    now < expiryAt(request.confirmedPickupAt, request.returnDueAt)
   );
 }
 

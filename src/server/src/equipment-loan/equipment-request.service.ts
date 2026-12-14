@@ -15,6 +15,7 @@ import { isUuid } from './rules.js';
 import {
   AUTO_REJECT_REASON,
   expiryAt,
+  occupiesAt,
   requireInstant,
   requirePickupWindow,
   requireText,
@@ -405,7 +406,11 @@ export class EquipmentRequestService {
             operationalStatus: true,
             equipmentRequests: {
               where: { status: { in: [...OCCUPYING] } },
-              select: { status: true },
+              select: {
+                status: true,
+                confirmedPickupAt: true,
+                returnDueAt: true,
+              },
             },
           },
         },
@@ -446,7 +451,9 @@ export class EquipmentRequestService {
           : {
               itemVisibility: resource.visibility,
               itemStatus: resource.operationalStatus,
-              itemOccupancy: resource.equipmentRequests[0]?.status ?? null,
+              itemOccupancy:
+                resource.equipmentRequests.find((r) => occupiesAt(r, now))
+                  ?.status ?? null,
             }),
       };
     });

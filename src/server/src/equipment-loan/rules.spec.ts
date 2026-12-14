@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import {
   expiryAt,
   isUuid,
+  occupiesAt,
   requireInstant,
   requirePickupWindow,
   requireText,
@@ -34,6 +35,21 @@ describe('equipment request rules', () => {
     );
   });
 
+  it.each([
+    ['no offset', '2026-12-14T08:00:00'],
+    ['a date only', '2026-12-14'],
+    ['an impossible day', '2026-02-30T09:00:00Z'],
+    ['an impossible hour', '2026-12-14T25:00:00Z'],
+  ])('rejects an instant with %s (ADR-005)', (_, input) => {
+    expect(() => requireInstant(input, 'Pickup')).toThrow(BadRequestException);
+  });
+
+  it('accepts a UTC instant', () => {
+    expect(requireInstant('2026-12-14T01:00:00.000Z', 'Pickup')).toEqual(
+      at('08:00'),
+    );
+  });
+
   it('accepts now < pickup < return deadline', () => {
     expect(() =>
       requirePickupWindow(at('08:00'), at('08:01'), at('08:02')),
@@ -58,6 +74,22 @@ describe('equipment request rules', () => {
     );
     expect(expiryAt(pickup, new Date('2026-12-14T11:00:00+07:00'))).toEqual(
       new Date('2026-12-14T11:00:00+07:00'),
+    );
+  });
+
+  it('counts On loan and unexpired Approved as occupying, but not Approved past its expiry', () => {
+    const approved = {
+      status: 'APPROVED',
+      confirmedPickupAt: at('08:00'),
+      returnDueAt: at('11:00'),
+    };
+    expect(occupiesAt(approved, at('10:59'))).toBe(true);
+    expect(occupiesAt(approved, at('11:00'))).toBe(false);
+    expect(occupiesAt({ ...approved, status: 'ON_LOAN' }, at('12:00'))).toBe(
+      true,
+    );
+    expect(occupiesAt({ ...approved, status: 'PENDING' }, at('09:00'))).toBe(
+      false,
     );
   });
 
