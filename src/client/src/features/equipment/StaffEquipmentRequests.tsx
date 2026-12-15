@@ -118,12 +118,8 @@ export function StaffEquipmentRequests({ role }: { role: Role }) {
             <ReviewPanel
               key={`${selected.id}-${selected.version}`}
               request={selected}
-              onDecided={(message) => {
-                setNotice(
-                  <div className="notice success" role="status">
-                    {message}
-                  </div>,
-                );
+              onDecided={(result) => {
+                setNotice(result);
                 setSelectedId(null);
                 load();
               }}
@@ -203,7 +199,7 @@ function ReviewPanel({
   onDecided,
 }: {
   request: EquipmentRequest;
-  onDecided: (message: string) => void;
+  onDecided: (result: ReactNode) => void;
 }) {
   const [pickup, setPickup] = useState(() =>
     toUtc7Input(request.proposedPickupAt),
@@ -256,11 +252,25 @@ function ReviewPanel({
           : { reason: reason.trim() }),
       });
       onDecided(
-        decision === 'APPROVE'
-          ? `Approved ${shortId(request.id)} and reserved ${request.item.code} ${request.item.name}.`
-          : `Rejected ${shortId(request.id)}.`,
+        <div className="notice success" role="status">
+          {decision === 'APPROVE'
+            ? `Approved ${shortId(request.id)} and reserved ${request.item.code} ${request.item.name}.`
+            : `Rejected ${shortId(request.id)}.`}
+        </div>,
       );
     } catch (failure) {
+      // 409: decided or changed by someone else meanwhile; reload to show its current state.
+      if (failure instanceof ApiError && failure.status === 409) {
+        onDecided(
+          <div className="alert" role="alert">
+            <strong>
+              {decision === 'APPROVE' ? 'Not approved' : 'Not rejected'}
+            </strong>
+            <p>{failure.message} The list has been reloaded.</p>
+          </div>,
+        );
+        return;
+      }
       setError((failure as Error).message);
       setBusy(false);
     }

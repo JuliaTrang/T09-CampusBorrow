@@ -20,12 +20,14 @@ const pending: EquipmentRequest = {
   itemOccupancy: null,
 };
 
-function serve() {
+function serve(
+  decision: { status: number; body: unknown } = { status: 201, body: pending },
+) {
   return mockFetch((url, init) => {
     if (url === '/api/equipment-requests' && !init?.method) {
       return { status: 200, body: [pending] };
     }
-    if (url.endsWith('/decision')) return { status: 201, body: pending };
+    if (url.endsWith('/decision')) return decision;
     return undefined;
   });
 }
@@ -80,5 +82,27 @@ describe('S05 decision panel', () => {
     );
     expect(confirm).not.toHaveBeenCalled();
     expect(sent(fetchMock, 'POST')).toHaveLength(0);
+  });
+
+  it('shows a stale rejection (409) as an error and reloads, never as success', async () => {
+    const fetchMock = serve({
+      status: 409,
+      body: { message: 'This request changed. Reload and try again.' },
+    });
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<StaffEquipmentRequests role="RESOURCE_MANAGER" />);
+
+    fireEvent.change(
+      await screen.findByPlaceholderText('Explain why the request is rejected'),
+      { target: { value: 'Item reserved elsewhere' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not rejected');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The list has been reloaded.',
+    );
+    expect(screen.queryByText(/^Rejected /)).not.toBeInTheDocument();
+    expect(sent(fetchMock, 'GET').length).toBeGreaterThanOrEqual(2);
   });
 });
