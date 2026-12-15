@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Role } from '../auth/api';
 import {
   ApiError,
@@ -27,13 +33,19 @@ export function StaffEquipmentRequests({ role }: { role: Role }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState<ReactNode>(null);
 
+  // Reloads can overlap (e.g. a 409 reload, then a quick retry); only the newest one may update the list.
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
+    const call = ++latestLoad.current;
     listRequests()
       .then((loaded) => {
+        if (call !== latestLoad.current) return;
         setRequests(loaded);
         setError('');
       })
-      .catch((failure: Error) => setError(failure.message));
+      .catch((failure: Error) => {
+        if (call === latestLoad.current) setError(failure.message);
+      });
   }, []);
 
   useEffect(load, [load]);
@@ -118,12 +130,8 @@ export function StaffEquipmentRequests({ role }: { role: Role }) {
             <ReviewPanel
               key={`${selected.id}-${selected.version}`}
               request={selected}
-              onDecided={(message) => {
-                setNotice(
-                  <div className="notice success" role="status">
-                    {message}
-                  </div>,
-                );
+              onDecided={(result) => {
+                setNotice(result);
                 setSelectedId(null);
                 load();
               }}
@@ -203,7 +211,7 @@ function ReviewPanel({
   onDecided,
 }: {
   request: EquipmentRequest;
-  onDecided: (message: string) => void;
+  onDecided: (result: ReactNode) => void;
 }) {
   const [pickup, setPickup] = useState(() =>
     toUtc7Input(request.proposedPickupAt),
@@ -256,11 +264,27 @@ function ReviewPanel({
           : { reason: reason.trim() }),
       });
       onDecided(
-        decision === 'APPROVE'
-          ? `Approved ${shortId(request.id)} and reserved ${request.item.code} ${request.item.name}.`
-          : `Rejected ${shortId(request.id)}.`,
+        <div className="notice success" role="status">
+          {decision === 'APPROVE'
+            ? `Approved ${shortId(request.id)} and reserved ${request.item.code} ${request.item.name}.`
+            : `Rejected ${shortId(request.id)}.`}
+        </div>,
       );
     } catch (failure) {
+      // 409: decided or changed by someone else meanwhile; reload to show its current state.
+      if (failure instanceof ApiError && failure.status === 409) {
+        // Approve can 409 while the request stays Pending (item not reservable); keep the panel usable.
+        setBusy(false);
+        onDecided(
+          <div className="alert" role="alert">
+            <strong>
+              {decision === 'APPROVE' ? 'Not approved' : 'Not rejected'}
+            </strong>
+            <p>{failure.message} The list has been reloaded.</p>
+          </div>,
+        );
+        return;
+      }
       setError((failure as Error).message);
       setBusy(false);
     }
