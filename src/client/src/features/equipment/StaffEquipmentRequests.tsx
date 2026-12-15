@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Role } from '../auth/api';
 import {
   ApiError,
@@ -27,13 +33,19 @@ export function StaffEquipmentRequests({ role }: { role: Role }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState<ReactNode>(null);
 
+  // Reloads can overlap (e.g. a 409 reload, then a quick retry); only the newest one may update the list.
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
+    const call = ++latestLoad.current;
     listRequests()
       .then((loaded) => {
+        if (call !== latestLoad.current) return;
         setRequests(loaded);
         setError('');
       })
-      .catch((failure: Error) => setError(failure.message));
+      .catch((failure: Error) => {
+        if (call === latestLoad.current) setError(failure.message);
+      });
   }, []);
 
   useEffect(load, [load]);
