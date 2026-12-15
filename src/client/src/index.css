@@ -89,9 +89,6 @@ textarea {
   background: var(--sidebar);
   color: var(--sidebar-ink);
 }
-.sidebar .brand {
-  color: white;
-}
 .sidebar :focus-visible {
   outline-color: var(--highlight);
 }
@@ -104,6 +101,7 @@ textarea {
 }
 .sidebar .brand {
   padding-inline: var(--space-2);
+  color: white;
 }
 .logo {
   box-shadow: inset 0 -3px 0 var(--highlight);
@@ -166,13 +164,11 @@ textarea {
   gap: var(--space-2);
   margin-top: auto;
   padding: var(--space-3) var(--space-2) 0;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
 }
 .avatar {
   background: var(--highlight);
   color: var(--sidebar);
-}
-.account {
-  border-top: 1px solid rgb(255 255 255 / 0.1);
 }
 .account-info strong {
   color: white;
@@ -681,10 +677,6 @@ h3 .muted {
     ),
     var(--sidebar);
 }
-.sign-in .card {
-  border: 0;
-  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.5);
-}
 .sign-in > .brand {
   flex-direction: column;
   color: white;
@@ -705,6 +697,11 @@ h3 .muted {
   gap: var(--space-4);
   width: min(100%, 408px);
   padding: var(--space-6);
+  border: 0;
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.5);
+}
+.sign-in .loading {
+  color: var(--sidebar-ink);
 }
 .sign-in h1 + .hint {
   margin-top: -8px;
