@@ -105,4 +105,23 @@ describe('S05 decision panel', () => {
     expect(screen.queryByText(/^Rejected /)).not.toBeInTheDocument();
     expect(sent(fetchMock, 'GET').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('keeps the panel usable after an Approve 409 on a still-Pending request', async () => {
+    serve({
+      status: 409,
+      body: { message: 'This item cannot be reserved now.' },
+    });
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<StaffEquipmentRequests role="RESOURCE_MANAGER" />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Approve and reserve' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not approved');
+    expect(
+      await screen.findByRole('button', { name: 'Approve and reserve' }),
+    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
+  });
 });

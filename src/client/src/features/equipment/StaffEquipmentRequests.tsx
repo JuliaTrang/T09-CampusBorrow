@@ -261,6 +261,8 @@ function ReviewPanel({
     } catch (failure) {
       // 409: decided or changed by someone else meanwhile; reload to show its current state.
       if (failure instanceof ApiError && failure.status === 409) {
+        // Approve can 409 while the request stays Pending (item not reservable); keep the panel usable.
+        setBusy(false);
         onDecided(
           <div className="alert" role="alert">
             <strong>
