@@ -1,6 +1,6 @@
 # 6c Speaker Allocation
 
-CampusBorrow · Team T09 TetraBo · [Issue #125](https://github.com/JuliaTrang/T09-CampusBorrow/issues/125) · WBS 7.1.2
+CampusBorrow · Team T09 TetraBo · [Issue #125](https://github.com/JuliaTrang/T09-CampusBorrow/issues/125) · WBS 7.1.1
 
 Allocation for the 15-minute presentation and up to 10 minutes of Q&A. It follows the running order and slide numbers in the [6a script](6a-presentation-script.md) (17 slides). When the final [6b slides](https://github.com/JuliaTrang/T09-CampusBorrow/issues/126) are merged, the slide numbers here are checked against them; the speakers and times stay the same unless a rehearsal shows a member below two minutes.
 
