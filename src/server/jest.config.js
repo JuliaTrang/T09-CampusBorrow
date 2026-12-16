@@ -17,6 +17,13 @@ export default {
       // Loads src/server/.env locally; variables already set (CI) win.
       setupFiles: ['dotenv/config'],
     },
+    {
+      ...base,
+      displayName: 'system',
+      testMatch: ['<rootDir>/test/**/*.system-spec.ts'],
+      // Loads src/server/.env locally; variables already set (CI) win.
+      setupFiles: ['dotenv/config'],
+    },
   ],
   collectCoverageFrom: [
     'src/**/*.ts',

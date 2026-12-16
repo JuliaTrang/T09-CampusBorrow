@@ -19,6 +19,7 @@
     "postinstall": "prisma generate",
     "test:cov": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --selectProjects unit --coverage",
     "test:int": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --selectProjects integration --runInBand",
+    "test:system": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --selectProjects system --runInBand",
     "db:migrate": "prisma migrate deploy",
     "seed:admin": "nest build && node dist/seed-admin.js",
     "seed:demo": "nest build && node dist/seed-demo.js"

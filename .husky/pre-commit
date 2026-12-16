@@ -1,3 +1,9 @@
-npx lint-staged
-npm run typecheck
-npm test
+if command -v npx.cmd >/dev/null 2>&1; then
+  node node_modules/lint-staged/bin/lint-staged.js
+  npm.cmd run typecheck
+  npm.cmd test
+else
+  node node_modules/lint-staged/bin/lint-staged.js
+  npm run typecheck
+  npm test
+fi
