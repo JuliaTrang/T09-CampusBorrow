@@ -156,6 +156,31 @@ describe('3.5 automated system tests: equipment request flows', () => {
       status: 'APPROVED',
       version: 2,
     });
+
+    const managerList = await request(app.getHttpServer())
+      .get('/api/equipment-requests')
+      .set('Cookie', managerCookie)
+      .expect(200);
+    const approved = managerList.body.find(
+      (entry: { id: string }) => entry.id === submitted.body.id,
+    );
+    expect(approved).toMatchObject({
+      id: submitted.body.id,
+      status: 'APPROVED',
+      itemOccupancy: 'APPROVED',
+    });
+    const expectedCollectBefore = new Date(
+      Math.min(
+        Date.parse(approved.confirmedPickupAt) + 24 * 60 * 60 * 1000,
+        Date.parse(approved.returnDueAt),
+      ),
+    ).toISOString();
+    expect(approved.collectBefore).toBe(expectedCollectBefore);
+    await expect(
+      prisma.equipmentRequest.count({
+        where: { resourceId: item.id, status: 'APPROVED' },
+      }),
+    ).resolves.toBe(1);
     await expect(
       prisma.historyEvent.findFirst({
         where: {
