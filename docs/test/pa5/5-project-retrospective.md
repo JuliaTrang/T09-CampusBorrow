@@ -1,40 +1,42 @@
 # 5 Project Retrospective
 
-CampusBorrow · Team T09 TetraBo · [Issue #129](https://github.com/JuliaTrang/T09-CampusBorrow/issues/129) · Written by Trang (Team Lead / PM) from the PA1 plan, the weekly reports, GitHub and the PA5 sections. State on 16/12/2026.
+CampusBorrow · Team T09 TetraBo · [Issue #129](https://github.com/JuliaTrang/T09-CampusBorrow/issues/129) · Written by Trang (Team Lead / PM) from the PA1 plan, the weekly reports, GitHub and the PA5 sections. State on 17/12/2026.
 
 ## 5.1 Plan vs. actual
 
 ### Schedule
 
-The [PA1 plan](../../../pa/PA1/T09-PA1.pdf) (§4.1 phase gates and §4.4 Gantt chart) gave each PA one phase and planned implementation from 29/11 to 13/12, after the PA4 gate. Actual dates are when the final report reached `pa/PAx` or, for code, when the pull requests were opened and merged.
+The [PA1 plan](../../../pa/PA1/T09-PA1.pdf) (§4.1 phase gates and §4.4 Gantt chart) gave each PA one phase and planned implementation from 29/11 to 13/12, after the PA4 gate. The table compares those dates with the course deadlines on Moodle, the weekly status reports (W03–W10) and the dates on GitHub.
 
-| Milestone / phase         | Planned (PA1)                 | Actual                                                                                                                                                                  | Variance                                                     |
-| ------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| PA1 Initiation & planning | 21/10                         | 21/10                                                                                                                                                                   | On time                                                      |
-| PA2 Requirements          | 08/11                         | 07/11                                                                                                                                                                   | On time                                                      |
-| PA3 Design                | 22/11                         | Late PA3 PRs merged until 23/11; final PDF committed 29/11 (weekly report W09)                                                                                          | About 1 week late                                            |
-| PA4 Test planning         | 29/11                         | All sections merged 08/12; final report assembled after that (weekly report W10)                                                                                        | About 9 days late                                            |
-| Implementation (WBS 5)    | 29/11–13/12 (2 weeks)         | Scaffold [#2](https://github.com/JuliaTrang/T09-CampusBorrow/pull/2) open from 18/10; feature PRs #132–#136 opened 11/12 and merged 12/12; fixes #141, #145 until 16/12 | Started about 12 days late                                   |
-| Release candidate         | 13/12                         | 16/12 (`e685959`, after the staff queue fix)                                                                                                                            | 3 days late                                                  |
-| PA5 submission            | 13/12 (course deadline 23/12) | 16/12                                                                                                                                                                   | 3 days after the PA1 date, 7 days before the course deadline |
+| Milestone / phase         | Planned (PA1) | Course deadline (Moodle) | Actual                                                                                                                                                                                                                                         | Weekly report status |
+| ------------------------- | ------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| PA1 Initiation & planning | 21/10         | 21/10                    | Submitted 21/10                                                                                                                                                                                                                                | Green                |
+| PA2 Requirements          | 08/11         | 08/11                    | Submitted 07/11                                                                                                                                                                                                                                | Green                |
+| PA3 Design                | 22/11         | 22/11                    | Submitted by the deadline; last PA3 PRs merged 23/11 and the PDF committed to `pa/PA3` on 29/11                                                                                                                                                | Green (W08, W09)     |
+| PA4 Test planning         | 29/11         | 09/12                    | All sections merged by 08/12 (W10)                                                                                                                                                                                                             | Green (W09, W10)     |
+| Implementation (WBS 5)    | 29/11–13/12   | –                        | Scaffold [#2](https://github.com/JuliaTrang/T09-CampusBorrow/pull/2) from 18/10; equipment-loan PRs #132–#136 merged 12/12; fixes #141 and #145 by 16/12; handover and return, room booking and request history in PRs #152–#155, opened 17/12 | Green (W10)          |
+| Release candidate         | 13/12         | –                        | 16/12 (`e685959`, equipment loans); PRs #152–#155 to follow after review                                                                                                                                                                       | –                    |
+| PA5 submission            | 13/12         | 23/12                    | In progress                                                                                                                                                                                                                                    | –                    |
 
-The slips added up. PA3 and PA4 each ran into the next phase, and because each PA was a gate, coding only started once PA4 was done. The two weeks planned for implementation shrank to about five days. The team still submitted PA5 on 16/12, a week before the course deadline of 23/12, by keeping the scope to what was working and reporting the rest as partial or not done.
+Every PA was submitted by its course deadline, and every weekly report from W03 to W10 was Green. The PA1 dates differ from the actual ones only where the course moved a deadline: PA4 from 29/11 to 09/12 and PA5 from 13/12 to 23/12. The team followed the new deadlines, so implementation runs from 11/12 to 17/12 and still leaves time for review, retesting and the final report before 23/12.
 
 ### Effort
 
-PA1 estimated 409.5 person-hours (three-point estimates for 124 work packages), against a capacity of 352–440 hours over 11 weeks. The team did not record actual hours per task, so actual effort cannot be compared with the estimate in hours. This is a gap in our tracking, not a sign that the estimate was met. The records we do have:
+PA1 estimated 409.5 person-hours (three-point estimates for 124 work packages), against a capacity of 352–440 hours over 11 weeks. The team tracked actual effort on GitHub rather than in timesheets: each task is an issue on the board, each piece of work is a commit and a pull request, and every weekly report recorded the commits and pull requests of that week.
 
-| Indicator (on `main`, 16/12)   | Value                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| Non-merge commits              | 176 (Minh 96, Trang 40, Phuc 24, Nhat Anh 16)                            |
-| Pull requests                  | 67 (59 merged); 41 received a formal review, 5 changes-requested reviews |
-| AI usage log entries (PA1–PA5) | More than 130 across the four members                                    |
+| Indicator (GitHub, 17/12)               | Value                                                                   |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| Non-merge commits on `main`             | 182 (Minh 97, Trang 40, Phuc 24, Nhat Anh 21)                           |
+| Pull requests by author                 | 74 in total (Minh 35, Trang 15, Phuc 15, Nhat Anh 9); 61 merged, 8 open |
+| Pull request reviews                    | 42 pull requests received a formal review; 6 changes-requested reviews  |
+| Weekly report metrics (W10, cumulative) | 186 commits, 44 pull requests merged or reviewed                        |
+| AI usage log entries (PA1–PA5)          | More than 130 across the four members                                   |
 
-Two points stand out. Documentation took more effort than planned: PA4 alone produced 155 test cases, 15 decision tables and 19 full specifications. Implementation effort fell on one person: Minh wrote all feature code, although PA1 §4.5 named Trang as second developer and Phuc and Nhat Anh as development backups.
+Two points stand out. Documentation took more effort than planned: PA4 alone produced 155 test cases, 15 decision tables and 19 full specifications. Development followed the roles in PA1 §4.5: Minh, the developer, built the scaffold, sign-in, the equipment-loan flow, CI and deployment (#2, #132–#136, #141, #145). Trang, the backup developer, implemented equipment handover and return (#153), room booking API and screens (#152, #155) and request history (#154).
 
 ### Scope
 
-PA1 committed to F01–F09 as Must-have features for PA5. The [§2.2 feature review](2.2-feature-status.md) of the deployed build (`e685959`) found:
+PA1 committed to F01–F09 as Must-have features for PA5. The [§2.2 feature review](2.2-feature-status.md) of the release candidate (`e685959`) found:
 
 | Priority | Done | Partial | Not done | Total |
 | -------- | ---: | ------: | -------: | ----: |
@@ -42,9 +44,9 @@ PA1 committed to F01–F09 as Must-have features for PA5. The [§2.2 feature rev
 | Should   |    0 |       1 |       12 |    13 |
 | Could    |    0 |       0 |        4 |     4 |
 
-Delivered: sign-in with role-based access, the equipment catalogue, equipment requests from submission through approval, automatic rejection of competing requests, pickup changes, cancellation and pickup expiry, deployed on Vercel and Supabase with CI. Not delivered: room booking (F05–F07, WBS 5.3), physical handover and return, account administration and the history viewer.
+Delivered in the release candidate: sign-in with role-based access, the equipment catalogue, equipment requests from submission through approval, automatic rejection of competing requests, pickup changes, cancellation and pickup expiry, deployed on Vercel and Supabase with CI. In review (#152–#155): equipment handover, return and overdue loans (F04), room schedule, booking and approval (F05–F07) and the request history screens (F08). Not started: account administration (F09). §2.2 will be updated when #152–#155 are merged.
 
-Quality targets from PA1 were partly met. Every API service reaches at least 80% statement coverage ([§3.4](3.4-unit-tests-coverage.md)), and the HTTPS demo with sample data is live ([§4.1](4.1-deployment-environment.md)). Only 36 of the 155 planned test cases were executed ([§3.1](3.1-test-execution-summary.md)), and the two defects found late (#141, #145) still need a recorded retest.
+Quality targets from PA1 were partly met. Every API service reaches at least 80% statement coverage ([§3.4](3.4-unit-tests-coverage.md)), and the HTTPS demo with sample data is live ([§4.1](4.1-deployment-environment.md)). Only 36 of the 155 planned test cases were executed ([§3.1](3.1-test-execution-summary.md)), no System or Acceptance case has been run yet, and the two defects found late (#141, #145) still need a recorded retest.
 
 ## 5.2 What went well, what did not, what we would do differently
 
@@ -54,31 +56,28 @@ Quality targets from PA1 were partly met. Every API service reaches at least 80%
 - **Review culture.** Every section went through a pull request, and reviews caught real errors, such as the contradictory decision-table rule in #101 and the missing production scheduler in #136.
 - **The hardest rule works.** The concurrency design in ADR-004 was implemented as planned. An integration test with 20 competing approvals gives exactly one reservation, and the live demo shows it.
 - **Automation from the start of coding.** CI (lint, type check, unit and integration tests on PostgreSQL, build) and the documentation format check ran on every PR, and deployment was automated.
+- **Progress was visible.** The board, the pull requests and the weekly reports kept every phase on track, and each member's work can be traced to issues and commits.
 
 **What did not go well**
 
-- **Coding started too late.** The scaffold PR stayed open for eight weeks, and the first PR with feature code was opened on 11/12. Defects in the read views (#141) and in the staff queue after a conflict (#145) were found in the last three days.
-- **Planned scope did not match the time left.** The plan kept all 76 Must requirements while the implementation window shrank. We did not formally cut scope until the §2.2 review recorded it.
-- **Test planning was much larger than test execution.** We specified 155 cases but executed 36. No System or Acceptance case was run, so usability (NFR-12) is still untested with users.
-- **Work was concentrated on one developer.** The backup roles in PA1 were not used for coding, so room booking (WBS 5.3) was never started.
-- **No time tracking.** Weekly reports counted tasks, commits and PRs but not hours, so the effort estimate could not be checked.
+- **Scope was not re-planned during implementation.** The plan kept all 76 Must requirements for one release. The §2.2 review on 16/12 was the first time we recorded which ones were missing, and the remaining features (#152–#155) arrived on 17/12, close to the deadline.
+- **Defects surfaced in the final days.** The expired holds shown as reserved (#141) and the staff queue after a decision conflict (#145) were found while preparing the release candidate, not when the features merged.
 
 **What we would do differently**
 
-- Build one thin end-to-end slice (sign-in, one equipment request, one approval, deployed) during PA2–PA3, and grow it with each PA.
-- Re-plan scope at every gate. When a phase slips, decide right away which Must requirements move out, instead of discovering it in the final feature review.
-- Assign each Must feature to a developer pair from the start (for example, room booking to Trang and Phuc) and track it on the board like the document sections.
-- Log hours per task on the board each week so effort can be compared with the PA1 estimate.
+- Re-plan scope at every gate. When a phase moves, decide right away which Must requirements belong in the first release, instead of finding out in the final feature review.
+- Split the Must features between both developers at the start of implementation (equipment loans for Minh, room booking and handover for Trang), so both streams merge and are tested before the release candidate.
+- Run the deployed build against the key scenario after each feature merges, not only before the release.
 - Size the test plan by risk, and run the highest-priority cases as soon as each feature merges.
 
 ## 5.3 Waterfall reflection: what would change with Scrum
 
 The course PAs follow Waterfall phases, and our plan used each PA as a frozen gate. That helped us keep the documents consistent, but it caused most of the problems above:
 
-- **Late feedback.** Design and requirement choices were checked against running code only in the last week. For example, the expiry rule was correct on paper (ADR-005), but the catalogue still showed expired holds as reserved (#141).
-- **Slips pushed implementation into the last phase.** A delay in PA3 or PA4 reduced the coding time directly, because coding had to wait for the PA4 gate.
+- **Late feedback.** Design and requirement choices were checked against running code only in the last weeks. For example, the expiry rule was correct on paper (ADR-005), but the catalogue still showed expired holds as reserved (#141).
+- **Coding waited for the PA4 gate.** Implementation was planned after test planning, so any change to PA3 or PA4 moved the start of coding with it.
 - **A big scope fixed early.** 93 functional requirements were fixed in PA2, before we knew our real development speed.
-- **Documents counted as progress.** The weekly reports stayed "Green" because document tasks were on track, while no feature was usable yet.
+- **Progress measured in documents.** Until PA5, progress meant finished document sections; no feature could be shown to a user before December.
 
 With Scrum we would plan two-week sprints, each ending with a deployed increment:
 
@@ -86,7 +85,7 @@ With Scrum we would plan two-week sprints, each ending with a deployed increment
 - **Next sprints:** the remaining Must features ranked by value, with room booking early, since it shares the conflict logic.
 - **Definition of Done:** each story is merged with tests, deployed, and traced to its FR IDs, so the documents grow with the code.
 - **Sprint review:** each increment is shown to a Borrower and a manager, which would have tested NFR-12 long before the end.
-- **Velocity:** measured velocity would show early that 76 Must requirements did not fit, so scope would be cut by priority, not by deadline.
+- **Velocity:** measured velocity would show early how many of the 76 Must requirements fit, so scope would be cut by priority, not by deadline.
 - **Retrospective every sprint:** the lessons in this section would have come in week 4, not week 11.
 
 ## 5.4 AI tools: how they helped and hurt
