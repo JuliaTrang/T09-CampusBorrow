@@ -12,6 +12,7 @@ import {
   RequestEquipmentForm,
 } from './features/equipment/BorrowerEquipment';
 import type { Item } from './features/equipment/api';
+import { HandoverAndReturns } from './features/equipment/HandoverAndReturns';
 import { StaffEquipmentRequests } from './features/equipment/StaffEquipmentRequests';
 
 const STAFF_MENU = [
@@ -219,6 +220,8 @@ function App() {
           <MyEquipmentRequests notice={requestNotice} />
         ) : isStaff && active === 'Equipment requests' ? (
           <StaffEquipmentRequests role={account.role} />
+        ) : isStaff && active === 'Handover and returns' ? (
+          <HandoverAndReturns />
         ) : (
           <section className="card">
             <p className="empty">This screen is not built yet.</p>

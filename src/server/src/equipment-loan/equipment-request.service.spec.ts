@@ -48,7 +48,7 @@ const pending = {
   proposedPickupAt: atHour(2),
   confirmedPickupAt: null as Date | null,
   returnDueAt: atHour(48),
-  handedOverAt: null,
+  handedOverAt: null as Date | null,
   decisionReason: null,
 };
 const approved = {
@@ -58,6 +58,19 @@ const approved = {
   confirmedPickupAt: atHour(2),
 };
 const due = { ...approved, confirmedPickupAt: atHour(-24) };
+// Pickup equals now: the first instant handover is allowed (TC-73).
+const ready = {
+  ...approved,
+  confirmedPickupAt: now,
+  borrower: { status: 'ACTIVE' },
+};
+const onLoan = {
+  ...approved,
+  status: 'ON_LOAN',
+  version: 3,
+  handedOverAt: now,
+  returnedAt: null,
+};
 const submitInput = {
   resourceId,
   purpose: '  Presentation  ',
@@ -699,7 +712,7 @@ describe('EquipmentRequestService.sweepExpired', () => {
 
 describe('EquipmentRequestService.list', () => {
   const joinFields = {
-    borrower: { displayName: borrower.displayName },
+    borrower: { displayName: borrower.displayName, status: 'ACTIVE' },
     resource: { ...item, equipmentRequests: [approved] },
   };
 
@@ -756,6 +769,32 @@ describe('EquipmentRequestService.list', () => {
       itemOccupancy: 'APPROVED',
     });
     expect(rows[1]).toHaveProperty('itemOccupancy', null);
+    expect(rows[0]).toHaveProperty('borrowerActive', true);
+    expect(db.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { status: 'PENDING' },
+            { status: 'APPROVED', handedOverAt: null },
+            { status: 'ON_LOAN' },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('shows a Borrower the overdue flag on their own loan only after the deadline (TC-82)', async () => {
+    const { service, db } = setup();
+    db.findMany.mockResolvedValue([
+      { ...onLoan, returnDueAt: atHour(-1), ...joinFields },
+      { ...onLoan, id: 'due-now', returnDueAt: now, ...joinFields },
+    ]);
+
+    const rows = await service.list(borrower);
+
+    expect(rows.map(({ overdue }) => overdue)).toEqual([true, false]);
+    expect(rows[0]).toMatchObject({ status: 'ON_LOAN', handedOverAt: now });
+    expect(rows[0]).not.toHaveProperty('borrowerActive');
   });
 
   it('does not show staff an Approved reservation past its expiry as occupying', async () => {
@@ -776,5 +815,209 @@ describe('EquipmentRequestService.list', () => {
         orderBy: { createdAt: 'asc' },
       }),
     );
+  });
+});
+
+describe('EquipmentRequestService.handover', () => {
+  it('returns 404 for an unknown request', async () => {
+    const { service, db, transaction } = setup();
+    db.findUnique.mockResolvedValue(null);
+    await expect(service.handover('missing', manager)).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('commits the expiry and refuses handover at Collect before even before the sweep (TC-72)', async () => {
+    const { service, db, append, tx } = setup(due);
+    db.findFirst.mockResolvedValue(due);
+
+    await expect(service.handover(due.id, manager)).rejects.toThrow(
+      new ConflictException('The collection window has expired.'),
+    );
+    expect(db.findUniqueOrThrow).not.toHaveBeenCalled();
+    expect(db.update).toHaveBeenCalledTimes(1);
+    expect(append).toHaveBeenCalledTimes(1);
+    expect(append).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ eventType: 'EQ_REQUEST_EXPIRED' }),
+    );
+  });
+
+  it.each([
+    [
+      'an earlier handover',
+      { ...ready, status: 'ON_LOAN', handedOverAt: now },
+      item,
+      'This request is not awaiting handover. Reload and try again.',
+    ],
+    [
+      'a Pending request',
+      { ...ready, status: 'PENDING', confirmedPickupAt: null },
+      item,
+      'This request is not awaiting handover. Reload and try again.',
+    ],
+    [
+      'one second before pickup (TC-74)',
+      { ...ready, confirmedPickupAt: new Date(now.getTime() + 1000) },
+      item,
+      'Pickup time has not arrived.',
+    ],
+    [
+      'an inactive Borrower (TC-75)',
+      { ...ready, borrower: { status: 'INACTIVE' } },
+      item,
+      'The Borrower account is inactive.',
+    ],
+    [
+      'an out-of-service item (TC-76)',
+      ready,
+      { ...item, operationalStatus: 'OUT_OF_SERVICE' },
+      'This item is out of service.',
+    ],
+  ])(
+    'refuses %s and keeps the reservation',
+    async (_, request, resource, message) => {
+      const { service, db, lock, append } = setup(approved);
+      db.findUniqueOrThrow.mockResolvedValue(request);
+      lock.mockResolvedValue(resource);
+
+      await expect(service.handover(approved.id, manager)).rejects.toThrow(
+        new ConflictException(message),
+      );
+      expect(db.update).not.toHaveBeenCalled();
+      expect(append).not.toHaveBeenCalled();
+    },
+  );
+
+  it('turns the reservation into a loan for a Hidden item, recording the staff and time (TC-73, TC-77)', async () => {
+    const { service, db, lock, append, tx } = setup(approved);
+    db.findUniqueOrThrow.mockResolvedValue(ready);
+    lock.mockResolvedValue({ ...item, visibility: 'HIDDEN' });
+    db.update.mockResolvedValue(onLoan);
+
+    await expect(service.handover(approved.id, admin)).resolves.toBe(onLoan);
+    expect(lock).toHaveBeenCalledWith(resourceId, tx);
+    expect(db.findUniqueOrThrow).toHaveBeenCalledWith({
+      where: { id: approved.id },
+      include: { borrower: { select: { status: true } } },
+    });
+    expect(db.update).toHaveBeenCalledWith({
+      where: { id: approved.id },
+      data: {
+        status: 'ON_LOAN',
+        handedOverAt: now,
+        handedOverBy: admin.id,
+        version: { increment: 1 },
+      },
+    });
+    expect(append).toHaveBeenCalledWith(tx, {
+      eventType: 'HANDOVER_RECORDED',
+      actor: admin,
+      targetType: 'EQUIPMENT_REQUEST',
+      targetId: approved.id,
+      resourceId,
+      fromState: 'APPROVED',
+      toState: 'ON_LOAN',
+      occurredAt: now,
+    });
+  });
+});
+
+describe('EquipmentRequestService.recordReturn', () => {
+  it.each([undefined, false, 'true'])(
+    'requires confirmed physical receipt (%j) before reading the request (TC-79)',
+    async (confirmed) => {
+      const { service, db, transaction } = setup(onLoan);
+      await expect(
+        service.recordReturn(onLoan.id, confirmed, manager),
+      ).rejects.toThrow(BadRequestException);
+      expect(db.findUnique).not.toHaveBeenCalled();
+      expect(transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['uncollected', approved],
+    ['already returned', { ...onLoan, status: 'RETURNED' }],
+  ])(
+    'refuses a request that is %s without an event (TC-79)',
+    async (_, request) => {
+      const { service, db, append } = setup(request);
+      await expect(
+        service.recordReturn(request.id, true, manager),
+      ).rejects.toThrow(
+        new ConflictException(
+          'This request is not on loan. Reload and try again.',
+        ),
+      );
+      expect(db.update).not.toHaveBeenCalled();
+      expect(append).not.toHaveBeenCalled();
+    },
+  );
+
+  it('closes the loan with the actual return time and staff under the item lock (TC-78)', async () => {
+    const { service, db, lock, append, tx } = setup(onLoan);
+    const returned = { ...onLoan, status: 'RETURNED', version: 4 };
+    db.update.mockResolvedValue(returned);
+
+    await expect(service.recordReturn(onLoan.id, true, manager)).resolves.toBe(
+      returned,
+    );
+    expect(lock).toHaveBeenCalledWith(resourceId, tx);
+    expect(db.update).toHaveBeenCalledWith({
+      where: { id: onLoan.id },
+      data: {
+        status: 'RETURNED',
+        returnedAt: now,
+        returnedBy: manager.id,
+        version: { increment: 1 },
+      },
+    });
+    expect(append).toHaveBeenCalledWith(tx, {
+      eventType: 'RETURN_RECORDED',
+      actor: manager,
+      targetType: 'EQUIPMENT_REQUEST',
+      targetId: onLoan.id,
+      resourceId,
+      fromState: 'ON_LOAN',
+      toState: 'RETURNED',
+      occurredAt: now,
+    });
+  });
+});
+
+describe('EquipmentRequestService.listOverdue', () => {
+  it('reads open loans strictly past their deadline without writing anything (TC-82)', async () => {
+    const { service, db, append } = setup();
+    db.findMany.mockResolvedValue([
+      {
+        ...onLoan,
+        returnDueAt: atHour(-1),
+        borrower: { displayName: borrower.displayName, status: 'INACTIVE' },
+        resource: { ...item, equipmentRequests: [onLoan] },
+      },
+    ]);
+
+    const rows = await service.listOverdue();
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        id: onLoan.id,
+        status: 'ON_LOAN',
+        overdue: true,
+        borrower: borrower.displayName,
+        borrowerActive: false,
+        itemOccupancy: 'ON_LOAN',
+      }),
+    ]);
+    expect(db.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: 'ON_LOAN', returnDueAt: { lt: now } },
+        orderBy: { returnDueAt: 'asc' },
+      }),
+    );
+    expect(db.update).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
   });
 });
