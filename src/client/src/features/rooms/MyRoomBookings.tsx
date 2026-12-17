@@ -37,7 +37,13 @@ const cancellable = (booking: RoomBooking) =>
 type Message = { tone: 'success' | 'error'; title: string; text: string };
 
 // Room part of S10 My requests (UC-20, UC-21).
-export function MyRoomBookings({ notice }: { notice?: string }) {
+export function MyRoomBookings({
+  notice,
+  onOpenHistory,
+}: {
+  notice?: string;
+  onOpenHistory?: (id: string) => void;
+}) {
   const [bookings, setBookings] = useState<RoomBooking[] | null>(null);
   const [error, setError] = useState('');
   const [cancelling, setCancelling] = useState<RoomBooking | null>(null);
@@ -124,6 +130,16 @@ export function MyRoomBookings({ notice }: { notice?: string }) {
                       <span className="resource-code">
                         {shortId(booking.id)}
                       </span>
+                      {onOpenHistory && (
+                        <button
+                          type="button"
+                          className="btn outline"
+                          aria-label={`View history of ${booking.room.name} ${shortId(booking.id)}`}
+                          onClick={() => onOpenHistory(booking.id)}
+                        >
+                          View history
+                        </button>
+                      )}
                       {cancellable(booking) && (
                         <button
                           type="button"

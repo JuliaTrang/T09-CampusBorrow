@@ -280,7 +280,13 @@ function App() {
                   }}
                 />
               ) : (
-                <MyRoomBookings notice={requestNotice} />
+                <MyRoomBookings
+                  notice={requestNotice}
+                  onOpenHistory={(id) => {
+                    setRequestNotice('');
+                    setHistoryId(id);
+                  }}
+                />
               )}
             </>
           )

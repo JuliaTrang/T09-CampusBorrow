@@ -362,4 +362,85 @@ describe('S10 My requests → S10a', () => {
       await screen.findByRole('heading', { name: 'My requests' }),
     ).toBeInTheDocument();
   });
+
+  it('opens a room booking’s history and goes back to the Rooms tab (FR-08-05)', async () => {
+    const bookingId = '5d0c4a8e-2b1f-4e3a-9c7d-6a5b4c3d2e1f';
+    const booking = {
+      kind: 'ROOM',
+      id: bookingId,
+      status: 'APPROVED',
+      purpose: 'Club meeting',
+      borrower: 'Borrower One',
+      resource: { code: 'RM-B202', name: 'Meeting room B202' },
+      createdAt: '2030-01-08T03:00:00.000Z',
+      decidedAt: '2030-01-09T03:00:00.000Z',
+      decisionReason: null,
+      cancellationReason: null,
+      bookingDate: '2030-01-15',
+      firstPeriod: 'P2',
+      lastPeriod: 'P3',
+      startAt: '2030-01-15T01:15:00.000Z',
+      endAt: '2030-01-15T03:15:00.000Z',
+      headcount: 8,
+    };
+    mockFetch((url) => {
+      if (url === '/api/auth/me') {
+        return {
+          status: 200,
+          body: {
+            id: 'u1',
+            username: 'borrower1',
+            displayName: 'Borrower One',
+            role: 'BORROWER',
+          },
+        };
+      }
+      if (url === '/api/equipment-requests') return { status: 200, body: [] };
+      if (url === '/api/room-bookings') {
+        return {
+          status: 200,
+          body: [
+            {
+              ...booking,
+              version: 2,
+              borrower: 'borrower1',
+              room: booking.resource,
+            },
+          ],
+        };
+      }
+      if (url === `/api/history/requests/${bookingId}`) {
+        return { status: 200, body: { request: booking, events: [] } };
+      }
+      return undefined;
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'My requests' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rooms' }));
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'View history of Meeting room B202 5d0c…2e1f',
+      }),
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Request details and history',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('2030-01-15 · periods P2–P3'),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Back to my requests' }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Room bookings' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rooms' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });
