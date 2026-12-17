@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import type { PrismaService } from '../common/prisma.service.js';
+import type { Tx } from '../common/tx.js';
 import { PERIOD_RULE } from './rules.js';
 import { TimetableService } from './timetable.service.js';
 
@@ -47,5 +48,17 @@ describe('TimetableService', () => {
     await expect(
       service.deriveInterval('2026-12-15', 'P4', 'P5'),
     ).rejects.toThrow(PERIOD_RULE);
+  });
+
+  it('reads the periods through a given transaction', async () => {
+    const { service, findMany } = setup();
+    const txFindMany = jest
+      .fn<() => Promise<unknown>>()
+      .mockResolvedValue(rows);
+    await service.deriveInterval('2026-12-15', 'P3', 'P3', {
+      period: { findMany: txFindMany },
+    } as unknown as Tx);
+    expect(txFindMany).toHaveBeenCalledWith({ orderBy: { seq: 'asc' } });
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

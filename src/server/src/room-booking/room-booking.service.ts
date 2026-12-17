@@ -200,7 +200,7 @@ export class RoomBookingService {
         if (!startsInFuture(now, booking.startAt)) {
           throw new ConflictException('This booking has already started.');
         }
-        if (!(await this.sameInterval(booking))) {
+        if (!(await this.sameInterval(booking, tx))) {
           throw new ConflictException(
             'The booked periods changed. Reload and review the request.',
           );
@@ -393,12 +393,13 @@ export class RoomBookingService {
   }
 
   // The stored interval still matches the timetable, and its periods still exist (FR-07-01).
-  private async sameInterval(booking: StoredInterval) {
+  private async sameInterval(booking: StoredInterval, tx: Tx) {
     try {
       const interval = await this.timetable.deriveInterval(
         booking.bookingDate.toISOString().slice(0, 10),
         booking.firstPeriod,
         booking.lastPeriod,
+        tx,
       );
       return (
         interval.startAt.getTime() === booking.startAt.getTime() &&

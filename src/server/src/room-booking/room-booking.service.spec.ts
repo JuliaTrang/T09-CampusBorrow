@@ -111,7 +111,7 @@ function setup(booking: object = pending) {
   const append = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
   const timetable = {
     deriveInterval: jest.fn(
-      async (date: string, first: unknown, last: unknown) =>
+      async (date: string, first: unknown, last: unknown, _client?: Tx) =>
         deriveInterval(date, first, last, periods),
     ),
     list: jest.fn(async () => [{ code: 'P1' }]),
@@ -433,7 +433,7 @@ describe('RoomBookingService.decide', () => {
   ])(
     'keeps the booking Pending when its periods %s (FR-07-01)',
     async (_, derive) => {
-      const { service, timetable, db, append } = setup();
+      const { service, timetable, db, append, tx } = setup();
       timetable.deriveInterval.mockImplementationOnce(derive);
       await expect(
         service.decide(pending.id, approve, manager),
@@ -446,6 +446,7 @@ describe('RoomBookingService.decide', () => {
         '2026-12-15',
         'P2',
         'P3',
+        tx,
       );
       expect(db.updateMany).not.toHaveBeenCalled();
       expect(append).not.toHaveBeenCalled();
