@@ -14,6 +14,8 @@ import {
 import type { Item } from './features/equipment/api';
 import { HandoverAndReturns } from './features/equipment/HandoverAndReturns';
 import { StaffEquipmentRequests } from './features/equipment/StaffEquipmentRequests';
+import { RequestDetails } from './features/history/RequestDetails';
+import { RequestHistory } from './features/history/RequestHistory';
 
 const STAFF_MENU = [
   'Catalogue',
@@ -78,6 +80,8 @@ function App() {
   const [requestingItem, setRequestingItem] = useState<Item | null>(null);
   const [authNotice, setAuthNotice] = useState('');
   const [requestNotice, setRequestNotice] = useState('');
+  // The Borrower's request opened in S10a, from My requests.
+  const [historyId, setHistoryId] = useState<string | null>(null);
 
   const navRef = useRef<HTMLElement>(null);
 
@@ -126,12 +130,15 @@ function App() {
       ? requestingItem
         ? 'Request equipment'
         : 'Resource catalogue'
-      : active;
+      : account.role === 'BORROWER' && active === 'My requests' && historyId
+        ? 'Request details and history'
+        : active;
 
   function openScreen(next: string) {
     setScreen(next);
     setRequestingItem(null);
     setRequestNotice('');
+    setHistoryId(null);
   }
 
   return (
@@ -187,6 +194,7 @@ function App() {
               }
               setRequestingItem(null);
               setRequestNotice('');
+              setHistoryId(null);
               setScreen('');
               setAccount(null);
             }}
@@ -217,11 +225,27 @@ function App() {
             <EquipmentCatalog onSelect={setRequestingItem} />
           )
         ) : account.role === 'BORROWER' && active === 'My requests' ? (
-          <MyEquipmentRequests notice={requestNotice} />
+          historyId ? (
+            <RequestDetails
+              id={historyId}
+              viewer="BORROWER"
+              onBack={() => setHistoryId(null)}
+            />
+          ) : (
+            <MyEquipmentRequests
+              notice={requestNotice}
+              onOpenHistory={(id) => {
+                setRequestNotice('');
+                setHistoryId(id);
+              }}
+            />
+          )
         ) : isStaff && active === 'Equipment requests' ? (
           <StaffEquipmentRequests role={account.role} />
         ) : isStaff && active === 'Handover and returns' ? (
           <HandoverAndReturns />
+        ) : isStaff && active === 'Request history' ? (
+          <RequestHistory isAdmin={account.role === 'ADMIN'} />
         ) : (
           <section className="card">
             <p className="empty">This screen is not built yet.</p>
