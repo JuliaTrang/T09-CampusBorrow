@@ -43,7 +43,8 @@ export interface RoomBooking extends Interval {
   cancellationReason: string | null;
   borrower: string;
   room: { code: string; name: string };
-  // Staff only (S09-02).
+  // Staff only (S09-02); approval sends roomVersion back (FR-07-04).
+  roomVersion?: number;
   roomCapacity?: number;
   roomVisibility?: string;
   roomStatus?: string;
@@ -85,6 +86,7 @@ export const decideBooking = (
   input: {
     decision: 'APPROVE' | 'REJECT';
     expectedVersion: number;
+    expectedRoomVersion?: number;
     reason?: string;
   },
 ) =>

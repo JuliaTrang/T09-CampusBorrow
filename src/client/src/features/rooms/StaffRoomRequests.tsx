@@ -152,7 +152,10 @@ function ReviewPanel({
       await decideBooking(booking.id, {
         decision,
         expectedVersion: booking.version,
-        ...(decision === 'REJECT' ? { reason: trimmed } : {}),
+        // The room as reviewed here; an edit since the list loaded is a 409 (FR-07-04).
+        ...(decision === 'APPROVE'
+          ? { expectedRoomVersion: booking.roomVersion }
+          : { reason: trimmed }),
       });
       onDecided(
         <div className="notice success" role="status">
@@ -162,8 +165,9 @@ function ReviewPanel({
         </div>,
       );
     } catch (failure) {
-      // 409: overlap, a failed recheck or a decision by someone else; the booking
-      // stays as the server has it, so reload and show its current state (S09-06).
+      // 409: overlap, a failed recheck (such as a room edited since the list
+      // loaded) or a decision by someone else; the booking stays as the server
+      // has it, so reload and show its current state (S09-06).
       if (failure instanceof ApiError && failure.status === 409) {
         setBusy(false);
         onDecided(
@@ -271,8 +275,8 @@ function ReviewPanel({
           </div>
         )}
         <p className="hint">
-          Approval rechecks the start time, room status, capacity and approved
-          overlaps. Adjacent bookings are allowed.
+          Approval rechecks the start time, room edits, room status, capacity
+          and approved overlaps. Adjacent bookings are allowed.
         </p>
         <div className="actions">
           <button

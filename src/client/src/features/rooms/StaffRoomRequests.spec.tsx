@@ -19,6 +19,7 @@ const pending: RoomBooking = {
   cancellationReason: null,
   borrower: 'borrower1',
   room: { code: 'RM-A101', name: 'Lecture room A101' },
+  roomVersion: 4,
   roomCapacity: 40,
   roomVisibility: 'VISIBLE',
   roomStatus: 'IN_SERVICE',
@@ -90,7 +91,7 @@ describe('S09 room requests (UC-19)', () => {
     });
   });
 
-  it('approves with the loaded version only after confirmation (TC-102)', async () => {
+  it('approves with the loaded versions only after confirmation (TC-102)', async () => {
     const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
     const fetchMock = serve();
     render(<StaffRoomRequests />);
@@ -107,7 +108,45 @@ describe('S09 room requests (UC-19)', () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       decision: 'APPROVE',
       expectedVersion: 1,
+      expectedRoomVersion: 4,
     });
+  });
+
+  it('reloads after a room edit and approves against the new room version (FR-07-04)', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    // The edit lowered the capacity; the reloaded row shows it.
+    const lists = [
+      [pending],
+      [{ ...pending, roomVersion: 5, roomCapacity: 30 }],
+    ];
+    const decisions: Reply[] = [
+      {
+        status: 409,
+        body: { message: 'This room changed. Reload and review the request.' },
+      },
+      { status: 201, body: {} },
+    ];
+    const fetchMock = mockFetch((url, init) => {
+      if (url === '/api/room-bookings' && !init?.method) {
+        return { status: 200, body: lists.shift() ?? [] };
+      }
+      if (url.endsWith('/decision')) return decisions.shift();
+      return undefined;
+    });
+    render(<StaffRoomRequests />);
+    await screen.findByText('25 / 40');
+
+    click('Approve and reserve');
+    expect(await screen.findByText('Not approved')).toBeInTheDocument();
+    expect(screen.getByText(/This room changed/)).toBeInTheDocument();
+    expect(await screen.findByText('25 / 30')).toBeInTheDocument();
+
+    click('Approve and reserve');
+    expect(await screen.findByText(/^Approved/)).toBeInTheDocument();
+    const bodies = sent(fetchMock, 'POST').map(([, init]) =>
+      JSON.parse(String(init?.body)),
+    );
+    expect(bodies.map((body) => body.expectedRoomVersion)).toEqual([4, 5]);
   });
 
   it('shows an overlap conflict and reloads the queue (TC-106, TC-107)', async () => {
