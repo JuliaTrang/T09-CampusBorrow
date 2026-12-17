@@ -40,12 +40,12 @@ export class ApiError extends Error {
 }
 
 // Throws the server's message, so a failure is never shown as success (S04-07).
-async function call<T>(
-  path: string,
+export async function apiCall<T>(
+  url: string,
   init?: RequestInit,
   forbidden = 'You are not allowed to do this.',
 ): Promise<T> {
-  const response = await fetch(`/api/equipment-requests${path}`, {
+  const response = await fetch(url, {
     ...init,
     headers: { 'Content-Type': 'application/json' },
   }).catch(() => {
@@ -67,6 +67,9 @@ async function call<T>(
   }
   return body as T;
 }
+
+const call = <T>(path: string, init?: RequestInit, forbidden?: string) =>
+  apiCall<T>(`/api/equipment-requests${path}`, init, forbidden);
 
 export const listItems = () => call<Item[]>('/items');
 export const listRequests = () => call<EquipmentRequest[]>('');
