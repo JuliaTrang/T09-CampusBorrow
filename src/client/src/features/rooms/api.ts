@@ -64,6 +64,8 @@ export const getSchedule = (roomId: string, date: string) =>
 
 export const listBookings = () => call<RoomBooking[]>('');
 
+// The mutations answer with the stored row, not the list shape above. The
+// screens do not read it; they reload the list.
 export const submitBooking = (input: {
   resourceId: string;
   bookingDate: string;
@@ -72,7 +74,7 @@ export const submitBooking = (input: {
   headcount: number;
   purpose: string;
 }) =>
-  call<RoomBooking>(
+  call<void>(
     '',
     { method: 'POST', body: JSON.stringify(input) },
     'This room cannot be requested.',
@@ -86,13 +88,13 @@ export const decideBooking = (
     reason?: string;
   },
 ) =>
-  call<RoomBooking>(`/${id}/decision`, {
+  call<void>(`/${id}/decision`, {
     method: 'POST',
     body: JSON.stringify(input),
   });
 
 export const cancelBooking = (id: string, reason?: string) =>
-  call<RoomBooking>(`/${id}/cancel`, {
+  call<void>(`/${id}/cancel`, {
     method: 'POST',
     body: JSON.stringify(reason ? { reason } : {}),
   });
