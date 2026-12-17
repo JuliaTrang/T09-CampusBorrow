@@ -250,6 +250,9 @@ function LoanPanel({
     } catch (failure) {
       // 409: handed over, returned, cancelled or expired meanwhile; show the current state.
       if (failure instanceof ApiError && failure.status === 409) {
+        // A refusal such as "pickup not reached" leaves the row unchanged, so the
+        // reload keeps this panel mounted; keep it usable for a retry.
+        setBusy(false);
         onResult(
           <div className="alert" role="alert">
             <strong>

@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { mockFetch, sent, type Reply } from '../../../test/fetch';
@@ -144,6 +145,40 @@ describe('S06 Handover and returns (UC-13, UC-14, UC-16)', () => {
     expect(alert).toHaveTextContent('The collection window has expired.');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(reloads(fetchMock)).toBe(2);
+  });
+
+  it('keeps the handover usable after a 409 that leaves the request unchanged', async () => {
+    // The server clock says pickup is not reached; the reload returns the same version.
+    const actions: Reply[] = [
+      { status: 409, body: { message: 'Pickup time has not arrived.' } },
+      { status: 201, body: { ...reserved, status: 'ON_LOAN' } },
+    ];
+    const fetchMock = mockFetch((url) => {
+      if (url.endsWith('/handover')) return actions.shift();
+      return {
+        status: 200,
+        body: url === '/api/equipment-requests' ? [reserved] : [],
+      };
+    });
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<HandoverAndReturns />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Record handover' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Pickup time has not arrived.',
+    );
+    await waitFor(() => expect(reloads(fetchMock)).toBe(2));
+
+    const retry = screen.getByRole('button', { name: 'Record handover' });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'On loan · EQ-001 Projector Epson',
+    );
+    expect(sent(fetchMock, 'POST')).toHaveLength(2);
   });
 
   it('lists overdue loans and records a confirmed return (TC-78, TC-82)', async () => {
