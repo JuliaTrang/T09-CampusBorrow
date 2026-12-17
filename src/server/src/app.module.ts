@@ -3,9 +3,10 @@ import { AppController } from './app.controller.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CommonModule } from './common/common.module.js';
 import { EquipmentLoanModule } from './equipment-loan/equipment-loan.module.js';
+import { RoomBookingModule } from './room-booking/room-booking.module.js';
 
 @Module({
-  imports: [CommonModule, AuthModule, EquipmentLoanModule],
+  imports: [CommonModule, AuthModule, EquipmentLoanModule, RoomBookingModule],
   controllers: [AppController],
 })
 export class AppModule {}

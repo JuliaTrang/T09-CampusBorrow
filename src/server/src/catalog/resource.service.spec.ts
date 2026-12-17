@@ -74,4 +74,23 @@ describe('ResourceService', () => {
       }),
     );
   });
+
+  it('lists hidden rooms and their visibility to staff only (FR-02-06)', async () => {
+    const findMany = jest.fn().mockReturnValue(Promise.resolve([]));
+    const service = new ResourceService(
+      { resource: { findMany } } as unknown as PrismaService,
+      clock,
+    );
+
+    await service.listRooms(false);
+    await service.listRooms(true);
+
+    const [[borrower], [staff]] = findMany.mock.calls as [
+      { where: object; select: { visibility: boolean } },
+    ][];
+    expect(borrower.where).toEqual({ type: 'ROOM', visibility: 'VISIBLE' });
+    expect(borrower.select.visibility).toBe(false);
+    expect(staff.where).toEqual({ type: 'ROOM' });
+    expect(staff.select.visibility).toBe(true);
+  });
 });
