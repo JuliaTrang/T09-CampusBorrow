@@ -64,6 +64,15 @@ export function occupiesAt(
   );
 }
 
+// A loan is overdue only strictly after its return deadline; equality is not
+// overdue, and passing the deadline never releases the item (BR-04 rule 6, FR-04-05).
+export function isOverdue(
+  request: { status: string; returnDueAt: Date },
+  now: Date,
+): boolean {
+  return request.status === 'ON_LOAN' && now > request.returnDueAt;
+}
+
 export const AUTO_REJECT_REASON =
   'Equipment has been reserved for another request';
 

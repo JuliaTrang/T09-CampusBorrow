@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   expiryAt,
+  isOverdue,
   isUuid,
   occupiesAt,
   requireInstant,
@@ -92,6 +93,23 @@ describe('equipment request rules', () => {
       false,
     );
   });
+
+  it.each([
+    ['one second before the deadline', 'ON_LOAN', '10:59:59', false],
+    ['exactly at the deadline', 'ON_LOAN', '11:00:00', false],
+    ['one second after the deadline', 'ON_LOAN', '11:00:01', true],
+    ['returned after the deadline', 'RETURNED', '12:00:00', false],
+    ['uncollected after the deadline', 'APPROVED', '12:00:00', false],
+    ['cancelled after the deadline', 'CANCELLED', '12:00:00', false],
+  ])(
+    'marks a loan overdue only strictly after its deadline: %s (TC-81)',
+    (_, status, time, overdue) => {
+      const now = new Date(`2026-12-14T${time}+07:00`);
+      expect(isOverdue({ status, returnDueAt: at('11:00') }, now)).toBe(
+        overdue,
+      );
+    },
+  );
 
   it('recognises UUIDs', () => {
     expect(isUuid('6f1c2d3e-4a5b-4c6d-8e7f-0123456789ab')).toBe(true);

@@ -41,6 +41,12 @@ export class EquipmentRequestController {
   }
 
   @Roles('RESOURCE_MANAGER', 'ADMIN')
+  @Get('overdue')
+  overdue() {
+    return this.requests.listOverdue();
+  }
+
+  @Roles('RESOURCE_MANAGER', 'ADMIN')
   @Post(':id/decision')
   decide(
     @Param('id', ParseUUIDPipe) id: string,
@@ -74,5 +80,24 @@ export class EquipmentRequestController {
       body?.expectedVersion,
       user,
     );
+  }
+
+  @Roles('RESOURCE_MANAGER', 'ADMIN')
+  @Post(':id/handover')
+  handover(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.requests.handover(id, user);
+  }
+
+  @Roles('RESOURCE_MANAGER', 'ADMIN')
+  @Post(':id/return')
+  recordReturn(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { receiptConfirmed?: unknown } | undefined,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.requests.recordReturn(id, body?.receiptConfirmed, user);
   }
 }

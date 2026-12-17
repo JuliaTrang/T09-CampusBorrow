@@ -10,11 +10,13 @@ import type { Principal } from '../common/access.js';
 import { Clock } from '../common/clock.js';
 import { PrismaService } from '../common/prisma.service.js';
 import type { Tx } from '../common/tx.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { HistoryService } from '../history/history.service.js';
 import { isUuid } from './rules.js';
 import {
   AUTO_REJECT_REASON,
   expiryAt,
+  isOverdue,
   occupiesAt,
   requireInstant,
   requirePickupWindow,
@@ -23,6 +25,74 @@ import {
 
 const ACTIVE = ['PENDING', 'APPROVED', 'ON_LOAN'] as const;
 const OCCUPYING = ['APPROVED', 'ON_LOAN'] as const;
+
+const VIEW_INCLUDE = {
+  borrower: { select: { displayName: true, status: true } },
+  resource: {
+    select: {
+      code: true,
+      name: true,
+      visibility: true,
+      operationalStatus: true,
+      equipmentRequests: {
+        where: { status: { in: [...OCCUPYING] } },
+        select: {
+          status: true,
+          confirmedPickupAt: true,
+          returnDueAt: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.EquipmentRequestInclude;
+
+type RequestRow = Prisma.EquipmentRequestGetPayload<{
+  include: typeof VIEW_INCLUDE;
+}>;
+
+// Expired and Overdue are derived at read time and never stored (ADR-005).
+function toView(
+  { resource, borrower, ...request }: RequestRow,
+  own: boolean,
+  now: Date,
+) {
+  const collectBefore =
+    request.confirmedPickupAt &&
+    expiryAt(request.confirmedPickupAt, request.returnDueAt);
+  const expired =
+    request.status === 'APPROVED' &&
+    !request.handedOverAt &&
+    collectBefore &&
+    now >= collectBefore;
+  return {
+    id: request.id,
+    status: expired ? 'EXPIRED' : request.status,
+    version: request.version,
+    purpose: request.purpose,
+    proposedPickupAt: request.proposedPickupAt,
+    confirmedPickupAt: request.confirmedPickupAt,
+    returnDueAt: request.returnDueAt,
+    collectBefore,
+    handedOverAt: request.handedOverAt,
+    returnedAt: request.returnedAt,
+    // A Borrower sees overdue only on their own requests (FR-04-06).
+    overdue: isOverdue(request, now),
+    decisionReason: request.decisionReason,
+    borrower: borrower.displayName,
+    item: { code: resource.code, name: resource.name },
+    // Staff only: Borrowers do not see another Borrower's occupancy (S04-01).
+    ...(own
+      ? {}
+      : {
+          borrowerActive: borrower.status === 'ACTIVE',
+          itemVisibility: resource.visibility,
+          itemStatus: resource.operationalStatus,
+          itemOccupancy:
+            resource.equipmentRequests.find((r) => occupiesAt(r, now))
+              ?.status ?? null,
+        }),
+  };
+}
 
 export interface DecisionInput {
   decision?: unknown;
@@ -327,6 +397,112 @@ export class EquipmentRequestService {
     return updated;
   }
 
+  // UC-13: any RM or Admin may hand over, whoever approved (AC-04-02).
+  async handover(requestId: string, actor: Principal) {
+    const found = await this.findRequest(requestId);
+
+    const updated = await this.run(async (tx) => {
+      const item = await this.resources.lock(found.resourceId, tx);
+      const now = this.clock.now();
+      // Expiry is enforced here even when the sweep is late (FR-03-15).
+      if ((await this.expireIfDue(found.resourceId, tx, now)) === requestId)
+        return new ConflictException('The collection window has expired.');
+
+      const request = await tx.equipmentRequest.findUniqueOrThrow({
+        where: { id: requestId },
+        include: { borrower: { select: { status: true } } },
+      });
+      if (
+        request.status !== 'APPROVED' ||
+        request.handedOverAt ||
+        !request.confirmedPickupAt
+      ) {
+        return new ConflictException(
+          'This request is not awaiting handover. Reload and try again.',
+        );
+      }
+      // Early handover is refused but keeps the reservation (BR-04 rule 1).
+      if (now < request.confirmedPickupAt)
+        return new ConflictException('Pickup time has not arrived.');
+      if (request.borrower.status !== 'ACTIVE')
+        return new ConflictException('The Borrower account is inactive.');
+      // Hidden alone does not block handover; Out of service does (UC-13 A1, E2).
+      if (item?.operationalStatus !== 'IN_SERVICE')
+        return new ConflictException('This item is out of service.');
+
+      // The same row turns from reservation into loan, so the item is never free in between.
+      const loan = await tx.equipmentRequest.update({
+        where: { id: requestId },
+        data: {
+          status: 'ON_LOAN',
+          handedOverAt: now,
+          handedOverBy: actor.id,
+          version: { increment: 1 },
+        },
+      });
+      await this.history.append(tx, {
+        eventType: 'HANDOVER_RECORDED',
+        actor,
+        targetType: 'EQUIPMENT_REQUEST',
+        targetId: requestId,
+        resourceId: found.resourceId,
+        fromState: 'APPROVED',
+        toState: 'ON_LOAN',
+        occurredAt: now,
+      });
+      return loan;
+    });
+    if (updated instanceof ConflictException) throw updated;
+    return updated;
+  }
+
+  // UC-14: an inactive Borrower or a Hidden or Out of service item does not block
+  // the return, and those catalog flags are kept (AC-04-03, AC-04-04).
+  async recordReturn(
+    requestId: string,
+    receiptConfirmed: unknown,
+    actor: Principal,
+  ) {
+    // The planned deadline is not proof of receipt; staff must confirm it.
+    if (receiptConfirmed !== true) {
+      throw new BadRequestException('Confirm physical receipt of the item.');
+    }
+    const found = await this.findRequest(requestId);
+
+    return this.run(async (tx) => {
+      await this.resources.lock(found.resourceId, tx);
+      const request = await tx.equipmentRequest.findUniqueOrThrow({
+        where: { id: requestId },
+      });
+      if (request.status !== 'ON_LOAN') {
+        throw new ConflictException(
+          'This request is not on loan. Reload and try again.',
+        );
+      }
+      const now = this.clock.now();
+      const returned = await tx.equipmentRequest.update({
+        where: { id: requestId },
+        data: {
+          status: 'RETURNED',
+          returnedAt: now,
+          returnedBy: actor.id,
+          version: { increment: 1 },
+        },
+      });
+      await this.history.append(tx, {
+        eventType: 'RETURN_RECORDED',
+        actor,
+        targetType: 'EQUIPMENT_REQUEST',
+        targetId: requestId,
+        resourceId: found.resourceId,
+        fromState: 'ON_LOAN',
+        toState: 'RETURNED',
+        occurredAt: now,
+      });
+      return returned;
+    });
+  }
+
   // Cancels the item's uncollected reservation once Collect before has passed (ADR-005).
   // The caller holds the resources row lock.
   async expireIfDue(resourceId: string, tx: Tx, now = this.clock.now()) {
@@ -382,7 +558,7 @@ export class EquipmentRequestService {
   }
 
   // Borrowers see their own requests; staff see the Pending queue, then uncollected
-  // reservations, each oldest first (UC-11, UC-12, UC-21).
+  // reservations and open loans, each oldest first (UC-11 – UC-14, UC-21).
   async list(actor: Principal) {
     const own = actor.role === 'BORROWER';
     const requests = await this.prisma.equipmentRequest.findMany({
@@ -391,30 +567,14 @@ export class EquipmentRequestService {
         : {
             OR: [
               { status: 'PENDING' },
-              // Uncollected reservations, for the RM pickup change (UC-12).
+              // Uncollected reservations, for pickup change and handover (UC-12, UC-13).
               { status: 'APPROVED', handedOverAt: null },
+              // Open loans, for return (UC-14).
+              { status: 'ON_LOAN' },
             ],
           },
       orderBy: { createdAt: own ? 'desc' : 'asc' },
-      include: {
-        borrower: { select: { displayName: true } },
-        resource: {
-          select: {
-            code: true,
-            name: true,
-            visibility: true,
-            operationalStatus: true,
-            equipmentRequests: {
-              where: { status: { in: [...OCCUPYING] } },
-              select: {
-                status: true,
-                confirmedPickupAt: true,
-                returnDueAt: true,
-              },
-            },
-          },
-        },
-      },
+      include: VIEW_INCLUDE,
     });
     // Staff see the Pending queue first; the sort is stable, so each group stays oldest first.
     if (!own) {
@@ -424,39 +584,18 @@ export class EquipmentRequestService {
       );
     }
     const now = this.clock.now();
-    return requests.map(({ resource, borrower, ...request }) => {
-      const collectBefore =
-        request.confirmedPickupAt &&
-        expiryAt(request.confirmedPickupAt, request.returnDueAt);
-      const expired =
-        request.status === 'APPROVED' &&
-        !request.handedOverAt &&
-        collectBefore &&
-        now >= collectBefore;
-      return {
-        id: request.id,
-        status: expired ? 'EXPIRED' : request.status,
-        version: request.version,
-        purpose: request.purpose,
-        proposedPickupAt: request.proposedPickupAt,
-        confirmedPickupAt: request.confirmedPickupAt,
-        returnDueAt: request.returnDueAt,
-        collectBefore,
-        decisionReason: request.decisionReason,
-        borrower: borrower.displayName,
-        item: { code: resource.code, name: resource.name },
-        // Staff only: Borrowers do not see another Borrower's occupancy (S04-01).
-        ...(own
-          ? {}
-          : {
-              itemVisibility: resource.visibility,
-              itemStatus: resource.operationalStatus,
-              itemOccupancy:
-                resource.equipmentRequests.find((r) => occupiesAt(r, now))
-                  ?.status ?? null,
-            }),
-      };
+    return requests.map((request) => toView(request, own, now));
+  }
+
+  // UC-16, staff only and read only: loans past their return deadline, most overdue first.
+  async listOverdue() {
+    const now = this.clock.now();
+    const loans = await this.prisma.equipmentRequest.findMany({
+      where: { status: 'ON_LOAN', returnDueAt: { lt: now } },
+      orderBy: { returnDueAt: 'asc' },
+      include: VIEW_INCLUDE,
     });
+    return loans.map((loan) => toView(loan, false, now));
   }
 
   private occupied(resourceId: string, tx: Tx) {
