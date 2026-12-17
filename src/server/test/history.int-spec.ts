@@ -97,7 +97,12 @@ describe('Request history (integration)', () => {
     });
   }
 
-  const submit = async (who: string, resourceId: string) =>
+  const submit = async (
+    who: string,
+    resourceId: string,
+    pickupAt = hours(24),
+    returnDueAt = hours(72),
+  ) =>
     (
       await request(app.getHttpServer())
         .post('/api/equipment-requests')
@@ -105,19 +110,19 @@ describe('Request history (integration)', () => {
         .send({
           resourceId,
           purpose: 'Seminar presentation',
-          proposedPickupAt: hours(24),
-          returnDueAt: hours(72),
+          proposedPickupAt: pickupAt,
+          returnDueAt,
         })
         .expect(201)
     ).body.id as string;
 
-  const approve = (who: string, id: string) =>
+  const approve = (who: string, id: string, pickupAt = hours(24)) =>
     request(app.getHttpServer())
       .post(`/api/equipment-requests/${id}/decision`)
       .set('Cookie', cookies[who])
       .send({
         decision: 'APPROVE',
-        confirmedPickupAt: hours(24),
+        confirmedPickupAt: pickupAt,
         expectedVersion: 1,
       })
       .expect(201);
@@ -145,12 +150,12 @@ describe('Request history (integration)', () => {
 
   // Two Borrowers compete for one item; rm1 approves bor1 an hour later and
   // the system rejects bor2.
-  async function contested() {
+  async function contested(pickupAt = hours(24), returnDueAt = hours(72)) {
     const { id: resourceId } = await item();
-    const won = await submit('bor1', resourceId);
-    const lost = await submit('bor2', resourceId);
+    const won = await submit('bor1', resourceId, pickupAt, returnDueAt);
+    const lost = await submit('bor2', resourceId, pickupAt, returnDueAt);
     now = new Date(hours(1));
-    await approve('rm1', won);
+    await approve('rm1', won, pickupAt);
     return { resourceId, won, lost };
   }
 
@@ -289,9 +294,10 @@ describe('Request history (integration)', () => {
   });
 
   it('writes no event or state when history is read (TC-119, FR-08-02)', async () => {
-    const { won } = await contested();
+    // A short window, so Collect before falls inside the 24-hour session.
+    const { won } = await contested(hours(2), hours(10));
     // At Collect before the read derives Expired but stores nothing (ADR-005).
-    now = new Date(hours(48));
+    now = new Date(hours(10));
     const before = await prisma.historyEvent.count();
 
     const { body } = await detail('bor1', won).expect(200);
