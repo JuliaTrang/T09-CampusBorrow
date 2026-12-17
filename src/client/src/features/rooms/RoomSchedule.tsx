@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../equipment/api';
 import {
   getSchedule,
@@ -77,19 +77,22 @@ export function RoomSchedule({
       .catch((failure: Error) => setRoomsError(failure.message));
   }, []);
 
-  // Only the newest room and date may update the view.
+  // Only the newest load may update the view. A key check is not enough: going
+  // A → B → A leaves two loads of A in flight, and the older one may answer last.
   const key = `${roomId}|${date}`;
-  const latest = useRef('');
   useEffect(() => {
     if (!roomId || !date) return;
-    latest.current = key;
+    let active = true;
     getSchedule(roomId, date)
       .then((schedule) => {
-        if (latest.current === key) setLoaded({ key, schedule });
+        if (active) setLoaded({ key, schedule });
       })
       .catch((failure: Error) => {
-        if (latest.current === key) setLoaded({ key, error: failure.message });
+        if (active) setLoaded({ key, error: failure.message });
       });
+    return () => {
+      active = false;
+    };
   }, [roomId, date, key]);
 
   if (roomsError) {

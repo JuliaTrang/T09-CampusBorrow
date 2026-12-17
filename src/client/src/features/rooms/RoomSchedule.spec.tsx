@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -139,6 +140,60 @@ describe('S07 room schedule (UC-17)', () => {
     expect(button).toBeDisabled();
     expect(screen.getByText(/new requests are disabled/)).toBeInTheDocument();
   });
+
+  it.each<[string, Reply]>([
+    ['a free schedule', { status: 200, body: { ...schedule, bookings: [] } }],
+    ['an error', { status: 500, body: { message: 'Database unavailable' } }],
+  ])(
+    'keeps the newest schedule when an older load of the same room answers last with %s',
+    async (_, lateReply) => {
+      const other: Room = {
+        ...room,
+        id: '5e4d3c2b-1a09-4f8e-9d7c-6b5a4f3e2d1c',
+        code: 'RM-C303',
+        name: 'Meeting room C303',
+      };
+      // Each schedule load waits until the test answers it.
+      const answers: ((reply: Reply) => void)[] = [];
+      globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+        const reply =
+          String(input) === '/api/room-bookings/rooms'
+            ? { status: 200, body: [room, other] }
+            : await new Promise<Reply>((resolve) => answers.push(resolve));
+        return {
+          ok: reply.status < 300,
+          status: reply.status,
+          json: async () => reply.body,
+        } as Response;
+      }) as typeof fetch;
+      render(<RoomSchedule initial={{ roomId: room.id, date }} />);
+
+      // A → B → A: two loads of A are in flight with the same room and date.
+      const select = await screen.findByLabelText('Room');
+      fireEvent.change(select, { target: { value: other.id } });
+      fireEvent.change(select, { target: { value: room.id } });
+      await waitFor(() => expect(answers).toHaveLength(3));
+      const [olderA, b, newerA] = answers;
+
+      await act(async () => newerA({ status: 200, body: schedule }));
+      expect(
+        screen.getByRole('table', { name: 'Approved bookings' }),
+      ).toBeInTheDocument();
+
+      await act(async () => {
+        olderA(lateReply);
+        b({ status: 200, body: { ...schedule, room: other, bookings: [] } });
+      });
+      expect(
+        screen.getByRole('table', { name: 'Approved bookings' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Meeting room B202')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('No approved bookings for this room on this date.'),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it('hides the request action from staff', async () => {
     serve();
