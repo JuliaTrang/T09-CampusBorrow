@@ -2,7 +2,7 @@
 
 Issue [#127](https://github.com/JuliaTrang/T09-CampusBorrow/issues/127). This video does not replace the 4.3 video.
 
-**Video:** [6d-key-scenario-demo.webm](6d-key-scenario-demo.webm) (4:30, WebM), recorded on production on 16/12/2026 with the UI of `main` at `e685959`.
+**Video:** [CampusBorrow-6d-demo.webm](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) (4:30, WebM, attached to the [pa5-videos](https://github.com/JuliaTrang/T09-CampusBorrow/releases/tag/pa5-videos) pre-release because the docs check does not allow video files in `docs/`), recorded on production on 16/12/2026 with the UI of `main` at `e685959`.
 
 ## Scenario
 
