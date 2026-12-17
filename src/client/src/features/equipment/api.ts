@@ -16,10 +16,15 @@ export interface EquipmentRequest {
   confirmedPickupAt: string | null;
   returnDueAt: string;
   collectBefore: string | null;
+  handedOverAt?: string | null;
+  returnedAt?: string | null;
+  // Derived by the server: On loan and strictly past the return deadline (FR-04-05).
+  overdue?: boolean;
   decisionReason: string | null;
   cancellationReason?: string | null;
   borrower: string;
   item: { code: string; name: string };
+  borrowerActive?: boolean;
   itemStatus?: string;
   itemOccupancy?: string | null;
 }
@@ -107,6 +112,19 @@ export const decideRequest = (
   call<EquipmentRequest>(`/${id}/decision`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+
+// S06: RM or Admin only.
+export const listOverdue = () => call<EquipmentRequest[]>('/overdue');
+
+export const recordHandover = (id: string) =>
+  call<EquipmentRequest>(`/${id}/handover`, { method: 'POST' });
+
+// Sent only after staff confirm physical receipt (S06-04).
+export const recordReturn = (id: string) =>
+  call<EquipmentRequest>(`/${id}/return`, {
+    method: 'POST',
+    body: JSON.stringify({ receiptConfirmed: true }),
   });
 
 const UTC7_DISPLAY = new Intl.DateTimeFormat('en-GB', {

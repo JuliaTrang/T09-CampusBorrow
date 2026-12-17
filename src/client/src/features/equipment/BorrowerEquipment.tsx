@@ -445,7 +445,10 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
               tabIndex={0}
             >
               {requests.map((request) => {
-                const badge = statusBadge(request.status);
+                // Overdue is derived by the server and shown only on own requests (FR-04-06).
+                const badge = request.overdue
+                  ? { label: 'On loan · Overdue', tone: 'bad' }
+                  : statusBadge(request.status);
                 const pickupTime = show(
                   request.confirmedPickupAt ?? request.proposedPickupAt,
                 );
@@ -505,6 +508,23 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
                       <p className="hint">
                         Cancellation eligible before handover and requires a
                         reason; after handover return instead.
+                      </p>
+                    )}
+                    {request.status === 'ON_LOAN' &&
+                      (request.overdue ? (
+                        <p className="decision-reason">
+                          <strong>Overdue.</strong> The return deadline has
+                          passed. Return the item to staff as soon as possible.
+                        </p>
+                      ) : (
+                        <p className="hint">
+                          Handed over {show(request.handedOverAt ?? null)}.
+                          Return it to staff by the deadline.
+                        </p>
+                      ))}
+                    {request.status === 'RETURNED' && (
+                      <p className="hint">
+                        Returned {show(request.returnedAt ?? null)}.
                       </p>
                     )}
                     {request.status === 'EXPIRED' && (
