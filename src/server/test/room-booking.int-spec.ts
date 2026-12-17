@@ -212,8 +212,10 @@ describe('Room bookings (integration)', () => {
     }
     // P1 started at 07:30 today; T0 is 08:00.
     await submit('bor1', id, { bookingDate: '2026-12-14' }).expect(400);
+    // At exactly the start is too late as well.
     now = at('07:30');
     await submit('bor1', id).expect(400);
+    now = T0;
     for (const headcount of [0, 2.5, 11]) {
       const response = await submit('bor1', id, { headcount }).expect(400);
       expect(response.body.message).toBe('Enter a whole number from 1 to 10.');
@@ -231,6 +233,7 @@ describe('Room bookings (integration)', () => {
       bookingDate: '2026-12-14',
       firstPeriod: 'P2',
       lastPeriod: 'P2',
+      headcount: 5,
     }).expect(201);
   });
 
@@ -405,8 +408,13 @@ describe('Room bookings (integration)', () => {
       'This room interval is no longer available. Refresh and review the request.',
     );
 
+    // Today, so the clock can reach its start within the 24-hour session.
     const started = (
-      await submit('bor1', r.id, { firstPeriod: 'P5', lastPeriod: 'P5' })
+      await submit('bor1', r.id, {
+        bookingDate: '2026-12-14',
+        firstPeriod: 'P5',
+        lastPeriod: 'P5',
+      })
     ).body;
     const large = (
       await submit('bor1', r.id, {
@@ -416,7 +424,7 @@ describe('Room bookings (integration)', () => {
       })
     ).body;
     await approve('rm1', started.id, 0).expect(409);
-    now = at('13:30');
+    now = at('13:30', '2026-12-14');
     await approve('rm1', started.id).expect(409);
     now = T0;
     await prisma.resource.update({
@@ -533,14 +541,15 @@ describe('Room bookings (integration)', () => {
       ),
     ).toHaveLength(1);
 
+    // Today, so the clock can reach its start within the 24-hour session.
     const started = await approved(
       id,
-      { firstPeriod: 'P3', lastPeriod: 'P3' },
+      { bookingDate: '2026-12-14', firstPeriod: 'P3', lastPeriod: 'P3' },
       'bor1',
     );
-    now = at('09:30');
+    now = at('09:30', '2026-12-14');
     await cancel('bor1', started).expect(409);
-    now = new Date(at('09:30').getTime() + 1000);
+    now = new Date(at('09:30', '2026-12-14').getTime() + 1000);
     await cancel('bor1', started).expect(409);
     await expect(
       prisma.roomBooking.findUnique({ where: { id: started } }),
