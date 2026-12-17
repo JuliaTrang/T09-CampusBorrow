@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
@@ -8,6 +9,7 @@ import type { Role } from '../src/generated/prisma/enums.js';
 import { Clock } from '../src/common/clock.js';
 import { hashPassword } from '../src/common/password.js';
 import { PrismaService } from '../src/common/prisma.service.js';
+import { TimetableService } from '../src/room-booking/timetable.service.js';
 import { setupApp } from '../src/setup-app.js';
 
 process.env.JWT_SECRET ??= randomUUID();
@@ -22,6 +24,7 @@ const at = (time: string, date = D1) => new Date(`${date}T${time}:00+07:00`);
 describe('Room bookings (integration)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
+  let timetable: TimetableService;
   let now = T0;
   const cookies: Record<string, string> = {};
   const ids: Record<string, string> = {};
@@ -35,6 +38,7 @@ describe('Room bookings (integration)', () => {
     setupApp(app);
     await app.init();
     prisma = module.get(PrismaService);
+    timetable = module.get(TimetableService);
 
     const passwordHash = await hashPassword(password);
     const accounts = [
@@ -108,8 +112,17 @@ describe('Room bookings (integration)', () => {
       .set('Cookie', cookies[who])
       .send(body);
 
-  const approve = (who: string, id: string, expectedVersion = 1) =>
-    decide(who, id, { decision: 'APPROVE', expectedVersion });
+  const approve = (
+    who: string,
+    id: string,
+    expectedVersion = 1,
+    expectedRoomVersion = 1,
+  ) =>
+    decide(who, id, {
+      decision: 'APPROVE',
+      expectedVersion,
+      expectedRoomVersion,
+    });
 
   const cancel = (who: string, id: string, reason?: string) =>
     request(app.getHttpServer())
@@ -455,6 +468,67 @@ describe('Room bookings (integration)', () => {
         'BOOKING_SUBMITTED',
       ]);
     }
+  });
+
+  it('refuses an approval when the room changed after the review screen loaded (TC-107, FR-07-04)', async () => {
+    const r = await room({ capacity: 30 });
+    const { body } = await submit('bor1', r.id).expect(201);
+    const queue = await request(app.getHttpServer())
+      .get('/api/room-bookings')
+      .set('Cookie', cookies.rm1)
+      .expect(200);
+    expect(
+      queue.body.find((b: { id: string }) => b.id === body.id),
+    ).toMatchObject({ roomVersion: 1, roomCapacity: 30 });
+
+    // Still fits, but the manager reviewed a different room.
+    await prisma.resource.update({
+      where: { id: r.id },
+      data: { capacity: 25, version: 2 },
+    });
+    const conflict = await approve('rm1', body.id).expect(409);
+    expect(conflict.body.message).toBe(
+      'This room changed. Reload and review the request.',
+    );
+    expect((await events(body.id)).map((e) => e.eventType)).toEqual([
+      'BOOKING_SUBMITTED',
+    ]);
+    await approve('rm1', body.id, 1, 2).expect(201);
+  });
+
+  it('serialises a cancellation sent while a decision holds the room (ADR-004)', async () => {
+    const { id } = await room();
+    const { body } = await submit('bor1', id).expect(201);
+    // Approval reads the booking, then rederives the interval: send the cancel in that gap
+    // and continue once it waits for the room lock.
+    let cancelled: Promise<request.Response> | undefined;
+    const derive = timetable.deriveInterval.bind(timetable);
+    jest
+      .spyOn(timetable, 'deriveInterval')
+      .mockImplementationOnce(async (...args) => {
+        cancelled = cancel('bor1', body.id).then((r) => r);
+        for (let i = 0; i < 50; i++) {
+          const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+            SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
+          if (waiting > 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return derive(...args);
+      });
+
+    await approve('rm1', body.id).expect(201);
+    expect((await cancelled!).status).toBe(201);
+
+    await expect(
+      prisma.roomBooking.findUnique({ where: { id: body.id } }),
+    ).resolves.toMatchObject({ status: 'CANCELLED', version: 3 });
+    expect(
+      (await events(body.id)).map((e) => [e.fromState, e.toState]),
+    ).toEqual([
+      [null, 'PENDING'],
+      ['PENDING', 'APPROVED'],
+      ['APPROVED', 'CANCELLED'],
+    ]);
   });
 
   it('lets exactly one of 20 concurrent overlapping approvals win; the others stay Pending (TC-105, NFR-09)', async () => {

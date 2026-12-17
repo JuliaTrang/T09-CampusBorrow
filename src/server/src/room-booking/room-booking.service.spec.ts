@@ -46,6 +46,7 @@ const room = {
   capacity: 10,
   visibility: 'VISIBLE',
   operationalStatus: 'IN_SERVICE',
+  version: 1,
 };
 const periods = [
   ['P1', 'MORNING', '07:30', '08:15'],
@@ -94,7 +95,6 @@ function setup(booking: object = pending) {
       .mockResolvedValue(booking),
     findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue([]),
     create: jest.fn<() => Promise<unknown>>().mockResolvedValue(pending),
-    update: jest.fn<() => Promise<unknown>>().mockResolvedValue(approved),
     updateMany: jest
       .fn<() => Promise<unknown>>()
       .mockResolvedValue({ count: 1 }),
@@ -139,6 +139,7 @@ function setup(booking: object = pending) {
     lock,
     listRooms,
     append,
+    timetable,
     tx,
     setNow,
   };
@@ -151,10 +152,6 @@ describe('RoomBookingService.submit', () => {
     [{ firstPeriod: 'P2', lastPeriod: 'P5' }, PERIOD_RULE],
     [{ firstPeriod: 'P3', lastPeriod: 'P2' }, PERIOD_RULE],
     [{ firstPeriod: 'P9', lastPeriod: 'P9' }, PERIOD_RULE],
-    [
-      { bookingDate: '2026-12-14', firstPeriod: 'P1', lastPeriod: 'P1' },
-      'The booking must start in the future.',
-    ],
   ])(
     'rejects %j before opening a transaction (TC-90, TC-92)',
     async (input, message) => {
@@ -166,6 +163,40 @@ describe('RoomBookingService.submit', () => {
       expect(append).not.toHaveBeenCalled();
     },
   );
+
+  it('refuses a past start after locking the room (TC-92)', async () => {
+    const { service, lock, db, append } = setup();
+    await expect(
+      service.submit(
+        {
+          ...submitInput,
+          bookingDate: '2026-12-14',
+          firstPeriod: 'P1',
+          lastPeriod: 'P1',
+        },
+        borrower,
+      ),
+    ).rejects.toThrow(
+      new BadRequestException('The booking must start in the future.'),
+    );
+    expect(lock).toHaveBeenCalled();
+    expect(db.create).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+  });
+
+  it('refuses a submit that waited for the lock past the start (FR-06-03)', async () => {
+    const { service, lock, db, setNow } = setup();
+    lock.mockImplementation(async () => {
+      setNow(at('08:15', '2026-12-14'));
+      return room;
+    });
+    await expect(
+      service.submit({ ...submitInput, bookingDate: '2026-12-14' }, borrower),
+    ).rejects.toThrow(
+      new BadRequestException('The booking must start in the future.'),
+    );
+    expect(db.create).not.toHaveBeenCalled();
+  });
 
   it('accepts a same-day period that has not started (FR-06-03)', async () => {
     const { service, db } = setup();
@@ -286,7 +317,11 @@ describe('RoomBookingService.submit', () => {
 });
 
 describe('RoomBookingService.decide', () => {
-  const approve = { decision: 'APPROVE', expectedVersion: 1 };
+  const approve = {
+    decision: 'APPROVE',
+    expectedVersion: 1,
+    expectedRoomVersion: 1,
+  };
 
   it.each([
     [{ decision: 'MAYBE' }, 'Decision must be APPROVE or REJECT.'],
@@ -329,7 +364,7 @@ describe('RoomBookingService.decide', () => {
       await expect(service.decide(pending.id, input, manager)).rejects.toThrow(
         new ConflictException('This request changed. Reload and try again.'),
       );
-      expect(db.update).not.toHaveBeenCalled();
+      expect(db.updateMany).not.toHaveBeenCalled();
       expect(append).not.toHaveBeenCalled();
     },
   );
@@ -354,13 +389,19 @@ describe('RoomBookingService.decide', () => {
       'This room cannot be booked now.',
     ],
     [
+      'the room changed after the review screen loaded',
+      { ...room, version: 2 },
+      now,
+      'This room changed. Reload and review the request.',
+    ],
+    [
       'the capacity dropped',
       { ...room, capacity: 9 },
       now,
       'The headcount exceeds the room capacity.',
     ],
   ])(
-    'keeps the booking Pending when %s (TC-101)',
+    'keeps the booking Pending when %s (TC-101, TC-107)',
     async (_, resource, time, message) => {
       const { service, lock, db, append, setNow } = setup();
       if (resource) lock.mockResolvedValue(resource);
@@ -368,10 +409,66 @@ describe('RoomBookingService.decide', () => {
       await expect(
         service.decide(pending.id, approve, manager),
       ).rejects.toThrow(new ConflictException(message));
-      expect(db.update).not.toHaveBeenCalled();
+      expect(db.updateMany).not.toHaveBeenCalled();
       expect(append).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    [
+      'moved',
+      async () => ({
+        firstPeriod: 'P2',
+        lastPeriod: 'P3',
+        startAt: at('08:00'),
+        endAt: at('10:15'),
+      }),
+    ],
+    [
+      'no longer exist',
+      async () => {
+        throw new BadRequestException(PERIOD_RULE);
+      },
+    ],
+  ])(
+    'keeps the booking Pending when its periods %s (FR-07-01)',
+    async (_, derive) => {
+      const { service, timetable, db, append } = setup();
+      timetable.deriveInterval.mockImplementationOnce(derive);
+      await expect(
+        service.decide(pending.id, approve, manager),
+      ).rejects.toThrow(
+        new ConflictException(
+          'The booked periods changed. Reload and review the request.',
+        ),
+      );
+      expect(timetable.deriveInterval).toHaveBeenCalledWith(
+        '2026-12-15',
+        'P2',
+        'P3',
+      );
+      expect(db.updateMany).not.toHaveBeenCalled();
+      expect(append).not.toHaveBeenCalled();
+    },
+  );
+
+  it('propagates a timetable read failure', async () => {
+    const { service, timetable } = setup();
+    const failure = new Error('Connection lost');
+    timetable.deriveInterval.mockRejectedValueOnce(failure);
+    await expect(service.decide(pending.id, approve, manager)).rejects.toBe(
+      failure,
+    );
+  });
+
+  it('refuses when a cancellation commits between the read and the write', async () => {
+    const { service, db, append } = setup();
+    db.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.decide(pending.id, approve, manager)).rejects.toThrow(
+      new ConflictException('This request changed. Reload and try again.'),
+    );
+    expect(append).not.toHaveBeenCalled();
+  });
 
   it('keeps the booking Pending when an approved booking overlaps (TC-106)', async () => {
     const { service, db, append } = setup();
@@ -379,7 +476,7 @@ describe('RoomBookingService.decide', () => {
     await expect(service.decide(pending.id, approve, manager)).rejects.toThrow(
       new ConflictException(OVERLAP_CONFLICT),
     );
-    expect(db.update).not.toHaveBeenCalled();
+    expect(db.updateMany).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
 
@@ -390,14 +487,17 @@ describe('RoomBookingService.decide', () => {
     'lets a %s approve and records the decision (TC-102, TC-114)',
     async (_, actor) => {
       const { service, db, lock, append, tx } = setup();
+      db.findUniqueOrThrow
+        .mockResolvedValueOnce(pending)
+        .mockResolvedValueOnce(approved);
 
       await expect(service.decide(pending.id, approve, actor)).resolves.toBe(
         approved,
       );
 
       expect(lock).toHaveBeenCalledWith(resourceId, tx);
-      expect(db.update).toHaveBeenCalledWith({
-        where: { id: pending.id },
+      expect(db.updateMany).toHaveBeenCalledWith({
+        where: { id: pending.id, status: 'PENDING', version: 1 },
         data: {
           status: 'APPROVED',
           decisionReason: undefined,
@@ -428,9 +528,9 @@ describe('RoomBookingService.decide', () => {
   ])(
     'rejects with a reason of %s without checking occupancy (TC-104)',
     async (_, reason, stored) => {
-      const { service, db, append, tx } = setup();
-      db.update.mockResolvedValue({ ...pending, status: 'REJECTED' });
+      const { service, db, timetable, append, tx } = setup();
 
+      // A rejection does not depend on the room, so no room version is needed.
       await service.decide(
         pending.id,
         { decision: 'REJECT', reason, expectedVersion: 1 },
@@ -438,8 +538,9 @@ describe('RoomBookingService.decide', () => {
       );
 
       expect(db.findFirst).not.toHaveBeenCalled();
-      expect(db.update).toHaveBeenCalledWith({
-        where: { id: pending.id },
+      expect(timetable.deriveInterval).not.toHaveBeenCalled();
+      expect(db.updateMany).toHaveBeenCalledWith({
+        where: { id: pending.id, status: 'PENDING', version: 1 },
         data: expect.objectContaining({
           status: 'REJECTED',
           decisionReason: stored,
@@ -461,7 +562,7 @@ describe('RoomBookingService.decide', () => {
   it('maps the exclusion constraint to 409 and propagates other failures (TC-106, ADR-004)', async () => {
     const { service, db } = setup();
     const failure = new Error('Connection lost');
-    db.update
+    db.updateMany
       .mockRejectedValueOnce(
         new Error(
           'conflicting key value violates exclusion constraint "ex_room_approved_interval"',
@@ -550,10 +651,15 @@ describe('RoomBookingService.cancel', () => {
   ])(
     'cancels an Approved booking once with %s (TC-108, TC-113)',
     async (_, input, stored, recorded) => {
-      const { service, db, append, tx } = setup(approved);
+      const { service, db, lock, append, tx } = setup(approved);
 
       await service.cancel(pending.id, input, borrower);
 
+      // The room lock comes before the read, as in decide (ADR-004).
+      expect(lock).toHaveBeenCalledWith(resourceId, tx);
+      expect(lock.mock.invocationCallOrder[0]).toBeLessThan(
+        db.findUniqueOrThrow.mock.invocationCallOrder[0],
+      );
       expect(db.updateMany).toHaveBeenCalledWith({
         where: { id: pending.id, status: 'APPROVED', version: 2 },
         data: {
@@ -665,6 +771,7 @@ describe('RoomBookingService.list', () => {
       capacity: 10,
       visibility: 'VISIBLE',
       operationalStatus: 'IN_SERVICE',
+      version: 1,
     },
   };
 
@@ -715,6 +822,7 @@ describe('RoomBookingService.list', () => {
     );
     expect(bookings.map((b) => b.overlapsApproved)).toEqual([true, false]);
     expect(bookings[0]).toMatchObject({
+      roomVersion: 1,
       roomCapacity: 10,
       roomVisibility: 'VISIBLE',
       roomStatus: 'IN_SERVICE',

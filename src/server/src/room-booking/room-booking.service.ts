@@ -39,9 +39,16 @@ export interface DecisionInput {
   decision?: unknown;
   reason?: unknown;
   expectedVersion?: unknown;
+  // The room version on the review screen; a room edited since then is not approved (FR-07-04).
+  expectedRoomVersion?: unknown;
 }
 
 type Interval = { startAt: Date; endAt: Date };
+type StoredInterval = Interval & {
+  bookingDate: Date;
+  firstPeriod: string;
+  lastPeriod: string;
+};
 
 // A date column holds midnight UTC of the calendar day.
 const dateOnly = (date: string) => new Date(`${date}T00:00:00Z`);
@@ -116,8 +123,6 @@ export class RoomBookingService {
       input.firstPeriod,
       input.lastPeriod,
     );
-    const now = this.clock.now();
-    requireFutureStart(now, interval.startAt);
     const resourceId =
       typeof input.resourceId === 'string' ? input.resourceId : '';
     // Not a UUID cannot exist; answer like a hidden room (ADR-002).
@@ -125,6 +130,9 @@ export class RoomBookingService {
 
     return this.run(async (tx) => {
       const room = await this.resources.lock(resourceId, tx);
+      // Read the clock after the lock, so a submit that waited past the start is refused (FR-06-03).
+      const now = this.clock.now();
+      requireFutureStart(now, interval.startAt);
       if (!room || room.type !== 'ROOM' || room.visibility !== 'VISIBLE') {
         throw new ForbiddenException();
       }
@@ -192,6 +200,16 @@ export class RoomBookingService {
         if (!startsInFuture(now, booking.startAt)) {
           throw new ConflictException('This booking has already started.');
         }
+        if (!(await this.sameInterval(booking))) {
+          throw new ConflictException(
+            'The booked periods changed. Reload and review the request.',
+          );
+        }
+        if (room?.version !== input.expectedRoomVersion) {
+          throw new ConflictException(
+            'This room changed. Reload and review the request.',
+          );
+        }
         if (
           room?.visibility !== 'VISIBLE' ||
           room.operationalStatus !== 'IN_SERVICE'
@@ -208,16 +226,23 @@ export class RoomBookingService {
         }
       }
 
-      const updated = await tx.roomBooking.update({
-        where: { id: bookingId },
+      const status = approve ? 'APPROVED' : 'REJECTED';
+      // Conditional on state and version: a cancellation committed since the read wins (ADR-004).
+      const { count } = await tx.roomBooking.updateMany({
+        where: { id: bookingId, status: 'PENDING', version: booking.version },
         data: {
-          status: approve ? 'APPROVED' : 'REJECTED',
+          status,
           decisionReason: reason,
           decidedBy: actor.id,
           decidedAt: now,
           version: { increment: 1 },
         },
       });
+      if (count === 0) {
+        throw new ConflictException(
+          'This request changed. Reload and try again.',
+        );
+      }
       await this.history.append(tx, {
         eventType: approve ? 'BOOKING_APPROVED' : 'BOOKING_REJECTED',
         actor,
@@ -225,14 +250,14 @@ export class RoomBookingService {
         targetId: bookingId,
         resourceId: found.resourceId,
         fromState: 'PENDING',
-        toState: updated.status,
+        toState: status,
         reason,
         details: approve
           ? { startAt: booking.startAt, endAt: booking.endAt }
           : undefined,
         occurredAt: now,
       });
-      return updated;
+      return tx.roomBooking.findUniqueOrThrow({ where: { id: bookingId } });
     });
   }
 
@@ -243,6 +268,8 @@ export class RoomBookingService {
     if (found.borrowerId !== actor.id) throw new ForbiddenException();
 
     return this.run(async (tx) => {
+      // Cancelling can free the room, so it waits for a decision on the same room (ADR-004).
+      await this.resources.lock(found.resourceId, tx);
       const now = this.clock.now();
       const booking = await tx.roomBooking.findUniqueOrThrow({
         where: { id: bookingId },
@@ -303,6 +330,7 @@ export class RoomBookingService {
             capacity: true,
             visibility: true,
             operationalStatus: true,
+            version: true,
           },
         },
       },
@@ -336,6 +364,7 @@ export class RoomBookingService {
       ...(own
         ? {}
         : {
+            roomVersion: resource.version,
             roomCapacity: resource.capacity,
             roomVisibility: resource.visibility,
             roomStatus: resource.operationalStatus,
@@ -361,6 +390,24 @@ export class RoomBookingService {
         endAt: { gt: startAt },
       },
     });
+  }
+
+  // The stored interval still matches the timetable, and its periods still exist (FR-07-01).
+  private async sameInterval(booking: StoredInterval) {
+    try {
+      const interval = await this.timetable.deriveInterval(
+        booking.bookingDate.toISOString().slice(0, 10),
+        booking.firstPeriod,
+        booking.lastPeriod,
+      );
+      return (
+        interval.startAt.getTime() === booking.startAt.getTime() &&
+        interval.endAt.getTime() === booking.endAt.getTime()
+      );
+    } catch (error) {
+      if (error instanceof BadRequestException) return false;
+      throw error;
+    }
   }
 
   private async findBooking(id: string) {
