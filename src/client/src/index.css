@@ -684,8 +684,43 @@ h3 .muted {
 .request-head .btn {
   margin-inline-start: auto;
 }
+.request-head .btn + .btn {
+  margin-inline-start: 0;
+}
 .decision-reason {
   color: var(--bad-ink);
+}
+
+.detail-columns {
+  grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr);
+  align-items: start;
+}
+.detail-aside {
+  align-self: start;
+}
+.panel-subhead {
+  padding: var(--space-3) var(--space-4) 0;
+  border-top: 1px solid var(--hairline); /* taste-skill-ignore: section divider */
+  font-size: 15px;
+}
+.history-table td {
+  font-size: 14px;
+  vertical-align: top;
+}
+.history-table td:first-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.history-foot .actions {
+  justify-content: flex-end;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .sign-in {

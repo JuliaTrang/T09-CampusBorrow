@@ -29,6 +29,12 @@ beforeEach(() => {
       };
     }
     if (url === '/api/equipment-requests') return { status: 200, body: [] };
+    if (url === '/api/history?page=1') {
+      return {
+        status: 200,
+        body: { items: [], page: 1, pageSize: 20, total: 0 },
+      };
+    }
     return undefined;
   });
 });

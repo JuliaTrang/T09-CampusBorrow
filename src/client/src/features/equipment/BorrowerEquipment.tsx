@@ -371,8 +371,14 @@ function statusBadge(status: string): { label: string; tone: string } {
 const cancellable = (request: EquipmentRequest) =>
   request.status === 'PENDING' || request.status === 'APPROVED';
 
-// Equipment part of S10 My requests.
-export function MyEquipmentRequests({ notice }: { notice?: string }) {
+// Equipment part of S10 My requests; each request opens S10a (UC-21).
+export function MyEquipmentRequests({
+  notice,
+  onOpenHistory,
+}: {
+  notice?: string;
+  onOpenHistory?: (id: string) => void;
+}) {
   const [requests, setRequests] = useState<EquipmentRequest[] | null>(null);
   const [error, setError] = useState('');
   const [cancelling, setCancelling] = useState<EquipmentRequest | null>(null);
@@ -470,6 +476,16 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
                       <span className="resource-code">
                         {shortId(request.id)}
                       </span>
+                      {onOpenHistory && (
+                        <button
+                          type="button"
+                          className="btn outline"
+                          aria-label={`View history of ${request.item.name} ${shortId(request.id)}`}
+                          onClick={() => onOpenHistory(request.id)}
+                        >
+                          View history
+                        </button>
+                      )}
                       {cancellable(request) && (
                         <button
                           type="button"
