@@ -435,6 +435,8 @@ function ChangePickupForm({
     } catch (failure) {
       // 409: the request changed or expired meanwhile; reload to show its current state.
       if (failure instanceof ApiError && failure.status === 409) {
+        // If the reload returns the same version, this form stays mounted; keep it usable.
+        setBusy(false);
         onResult(
           <div className="alert" role="alert">
             <strong>Pickup not changed</strong>

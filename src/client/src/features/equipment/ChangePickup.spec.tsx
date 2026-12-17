@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { mockFetch, sent } from '../../../test/fetch';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { mockFetch, sent, type Reply } from '../../../test/fetch';
 import type { EquipmentRequest } from './api';
 import { StaffEquipmentRequests } from './StaffEquipmentRequests';
 
@@ -86,5 +92,38 @@ describe('S05 change pickup (S05-06)', () => {
       newPickupAt: '2030-01-10T08:00:00.000Z',
       expectedVersion: 4,
     });
+  });
+
+  it('shows a 409 as an error, reloads and stays usable when the version is unchanged', async () => {
+    const replies: Reply[] = [
+      { status: 409, body: { message: 'This request changed.' } },
+      { status: 201, body: approved },
+    ];
+    const fetchMock = mockFetch((url, init) => {
+      if (url === '/api/equipment-requests' && !init?.method) {
+        return { status: 200, body: [approved] };
+      }
+      if (url.endsWith('/pickup')) return replies.shift();
+      return undefined;
+    });
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<StaffEquipmentRequests role="RESOURCE_MANAGER" />);
+
+    fireEvent.change(await screen.findByLabelText(/New confirmed pickup/), {
+      target: { value: '2030-01-10T15:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Change pickup' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Pickup not changed',
+    );
+    await waitFor(() => expect(sent(fetchMock, 'GET')).toHaveLength(2));
+
+    const retry = screen.getByRole('button', { name: 'Change pickup' });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
+
+    expect(await screen.findByText(/Pickup changed/)).toBeInTheDocument();
+    expect(sent(fetchMock, 'POST')).toHaveLength(2);
   });
 });
