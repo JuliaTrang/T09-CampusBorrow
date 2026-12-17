@@ -1,5 +1,5 @@
-// Creates the demo accounts and equipment for the key scenario video (#127).
-// Skips any account or item that already exists, so it can run twice.
+// Creates the demo accounts, equipment and rooms for the key scenario video (#127).
+// Skips any account or resource that already exists, so it can run twice.
 import 'dotenv/config';
 import type { Role } from './generated/prisma/client.js';
 import { hashPassword } from './common/password.js';
@@ -21,6 +21,30 @@ const items: [string, string, string | null][] = [
   ['EQ-002', 'Camera Canon', null],
   ['EQ-003', 'Laptop Dell', null],
   ['EQ-004', 'Microphone Shure', 'Broken cable'],
+];
+// Room bookings (WBS 5.3): a large room, a small one and one under maintenance.
+const rooms: [string, string, number, string | null][] = [
+  ['RM-A101', 'Lecture room A101', 40, null],
+  ['RM-B202', 'Meeting room B202', 10, null],
+  ['RM-C303', 'Seminar room C303', 30, 'Under maintenance'],
+];
+const resources = [
+  ...items.map(([code, name, outOfServiceReason]) => ({
+    code,
+    name,
+    outOfServiceReason,
+    type: 'EQUIPMENT' as const,
+    location: 'Store A',
+    capacity: null,
+  })),
+  ...rooms.map(([code, name, capacity, outOfServiceReason]) => ({
+    code,
+    name,
+    outOfServiceReason,
+    type: 'ROOM' as const,
+    location: `Building ${code[3]}`,
+    capacity,
+  })),
 ];
 
 const prisma = new PrismaService();
@@ -63,20 +87,17 @@ try {
     });
     console.log(`Account ${username} created.`);
   }
-  for (const [code, name, outOfServiceReason] of items) {
+  for (const { outOfServiceReason, ...data } of resources) {
     if (
       await prisma.resource.findFirst({
-        where: { code: { equals: code, mode: 'insensitive' } },
+        where: { code: { equals: data.code, mode: 'insensitive' } },
       })
     )
       continue;
     await prisma.$transaction(async (tx) => {
       const resource = await tx.resource.create({
         data: {
-          code,
-          type: 'EQUIPMENT',
-          name,
-          location: 'Store A',
+          ...data,
           visibility: 'VISIBLE',
           operationalStatus: outOfServiceReason
             ? 'OUT_OF_SERVICE'
@@ -93,7 +114,9 @@ try {
         },
       });
     });
-    console.log(`Equipment ${code} created.`);
+    console.log(
+      `${data.type === 'ROOM' ? 'Room' : 'Equipment'} ${data.code} created.`,
+    );
   }
 } finally {
   await prisma.$disconnect();
