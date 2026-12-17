@@ -915,7 +915,8 @@ describe('Equipment requests (integration)', () => {
     await giveBack('rm1', reserved).expect(409);
     expect(await stored(reserved)).toMatchObject({ status: 'APPROVED' });
 
-    for (const receipt of [undefined, false, 'yes']) {
+    await postAction('return', 'rm1', id, {}).expect(400);
+    for (const receipt of [false, 'yes', null]) {
       await giveBack('rm1', id, receipt).expect(400);
     }
     expect(await stored(id)).toMatchObject({ status: 'ON_LOAN', version: 3 });
