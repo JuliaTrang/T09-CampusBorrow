@@ -862,8 +862,12 @@ describe('Equipment requests (integration)', () => {
   it('uses the changed pickup for the handover window (TC-71)', async () => {
     const id = await reserve((await item()).id);
     await pickup('rm1', id, hours(4)).expect(201);
-    // The old window closed at T0 + 26 h; the new one closes at T0 + 28 h.
-    now = new Date(hours(27));
+    // The old pickup (T0 + 2 h) no longer opens the window; the new one does.
+    // Stays within the 24-hour session.
+    now = new Date(hours(3));
+    await handover('rm1', id).expect(409);
+    expect(await stored(id)).toMatchObject({ status: 'APPROVED', version: 3 });
+    now = new Date(hours(4));
     await handover('rm1', id).expect(201);
   });
 
@@ -880,13 +884,13 @@ describe('Equipment requests (integration)', () => {
   it('records the return, keeps the actor and time, and frees the item (TC-78)', async () => {
     const { id: resourceId } = await item();
     const id = await lend(resourceId);
-    now = new Date(hours(30));
+    now = new Date(hours(10));
 
     const { body } = await giveBack('admin', id).expect(201);
     expect(body).toMatchObject({
       status: 'RETURNED',
       handedOverAt: hours(2),
-      returnedAt: hours(30),
+      returnedAt: hours(10),
       version: 4,
     });
     const adminId = await accountId('admin');
@@ -900,18 +904,17 @@ describe('Equipment requests (integration)', () => {
       }),
     );
     await submit('bor2', resourceId, {
-      proposedPickupAt: hours(31),
-      returnDueAt: hours(40),
+      proposedPickupAt: hours(11),
+      returnDueAt: hours(20),
     }).expect(201);
   });
 
   it('refuses a return without receipt, before handover or twice, with no second event (TC-79)', async () => {
     const reserved = await reserve((await item()).id);
-    now = new Date(hours(2));
+    const id = await lend((await item()).id);
     await giveBack('rm1', reserved).expect(409);
     expect(await stored(reserved)).toMatchObject({ status: 'APPROVED' });
 
-    const id = await lend((await item()).id);
     for (const receipt of [undefined, false, 'yes']) {
       await giveBack('rm1', id, receipt).expect(400);
     }
