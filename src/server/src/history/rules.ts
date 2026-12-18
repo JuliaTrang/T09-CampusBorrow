@@ -62,6 +62,7 @@ export function equipmentStatus(
     confirmedPickupAt: Date | null;
     returnDueAt: Date;
     handedOverAt: Date | null;
+    cancellationCause: string | null;
   },
   now: Date,
 ) {
@@ -69,10 +70,13 @@ export function equipmentStatus(
     request.confirmedPickupAt &&
     expiryAt(request.confirmedPickupAt, request.returnDueAt);
   const expired =
-    request.status === 'APPROVED' &&
-    !request.handedOverAt &&
-    !!collectBefore &&
-    now >= collectBefore;
+    (request.status === 'APPROVED' &&
+      !request.handedOverAt &&
+      !!collectBefore &&
+      now >= collectBefore) ||
+    // The sweep stores an expiry as CANCELLED + SYSTEM_EXPIRY (DEF-003).
+    (request.status === 'CANCELLED' &&
+      request.cancellationCause === 'SYSTEM_EXPIRY');
   return {
     status: expired ? 'EXPIRED' : request.status,
     collectBefore,
