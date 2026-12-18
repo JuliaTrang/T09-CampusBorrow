@@ -749,6 +749,19 @@ describe('EquipmentRequestService.list', () => {
     expect(append).not.toHaveBeenCalled();
   });
 
+  it('shows a reservation the sweep stored as expired as EXPIRED, not Cancelled (DEF-003)', async () => {
+    const { service, db } = setup();
+    const cancelled = { ...due, status: 'CANCELLED', ...joinFields };
+    db.findMany.mockResolvedValue([
+      { ...cancelled, id: 'swept', cancellationCause: 'SYSTEM_EXPIRY' },
+      { ...cancelled, id: 'by-borrower', cancellationCause: 'BORROWER' },
+    ]);
+
+    const rows = await service.list(borrower);
+
+    expect(rows.map(({ status }) => status)).toEqual(['EXPIRED', 'CANCELLED']);
+  });
+
   it('shows staff resource visibility, status and occupancy', async () => {
     const { service, db } = setup();
     db.findMany.mockResolvedValue([
