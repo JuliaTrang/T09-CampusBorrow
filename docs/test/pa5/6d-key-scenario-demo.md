@@ -2,6 +2,8 @@
 
 Issue [#127](https://github.com/JuliaTrang/T09-CampusBorrow/issues/127). This video does not replace the 4.3 video.
 
+**Video:** [CampusBorrow-6d-demo.webm](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) (4:30, WebM, attached to the [pa5-videos](https://github.com/JuliaTrang/T09-CampusBorrow/releases/tag/pa5-videos) pre-release because the docs check does not allow video files in `docs/`), recorded on production on 16/12/2026 with the UI of `main` at `e685959`.
+
 ## Scenario
 
 **Two Borrowers request the same equipment; the Resource Manager approves one request.** The approval reserves the item and rejects the other Pending request in the same transaction (FR-03-06). The approved Borrower then sees the Collect before time and cancels the reservation before handover.

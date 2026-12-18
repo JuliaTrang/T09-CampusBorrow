@@ -110,3 +110,41 @@ describe('S10 cancel request (UC-15)', () => {
     expect(sent(fetchMock, 'GET').length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('S10 loan states (FR-03-12, FR-04-06)', () => {
+  it('shows On loan, Overdue and Returned without a cancel action', async () => {
+    mockFetch(() => ({
+      status: 200,
+      body: [
+        {
+          ...approved,
+          status: 'ON_LOAN',
+          handedOverAt: '2030-01-10T02:10:00.000Z',
+          overdue: true,
+        },
+        {
+          ...approved,
+          id: 'b2c7a1e0-0000-4000-8000-000000000002',
+          status: 'ON_LOAN',
+          handedOverAt: '2030-01-10T02:10:00.000Z',
+          overdue: false,
+        },
+        {
+          ...approved,
+          id: 'b2c7a1e0-0000-4000-8000-000000000003',
+          status: 'RETURNED',
+          returnedAt: '2030-01-11T03:00:00.000Z',
+        },
+      ],
+    }));
+    render(<MyEquipmentRequests />);
+
+    expect(await screen.findByText('On loan · Overdue')).toBeInTheDocument();
+    expect(screen.getByText(/The return deadline has passed/)).toBeVisible();
+    expect(screen.getByText('On loan')).toBeInTheDocument();
+    expect(screen.getByText('Returned')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Cancel request' }),
+    ).not.toBeInTheDocument();
+  });
+});

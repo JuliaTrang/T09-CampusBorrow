@@ -41,4 +41,21 @@ export class ResourceService {
       occupied: equipmentRequests.some((r) => occupiesAt(r, now)),
     }));
   }
+
+  // Rooms for the schedule; Borrowers never discover hidden rooms (FR-02-06).
+  listRooms(staff: boolean) {
+    return this.prisma.resource.findMany({
+      where: { type: 'ROOM', ...(staff ? {} : { visibility: 'VISIBLE' }) },
+      orderBy: { code: 'asc' },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        location: true,
+        capacity: true,
+        operationalStatus: true,
+        visibility: staff,
+      },
+    });
+  }
 }

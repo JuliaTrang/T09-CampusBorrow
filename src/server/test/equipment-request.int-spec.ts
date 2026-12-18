@@ -43,6 +43,7 @@ describe('Equipment requests (integration)', () => {
     const accounts = [
       ['bor1', 'BORROWER'],
       ['bor2', 'BORROWER'],
+      ['bor3', 'BORROWER'],
       ['rm1', 'RESOURCE_MANAGER'],
       ['rm2', 'RESOURCE_MANAGER'],
       ['admin', 'ADMIN'],
@@ -136,8 +137,9 @@ describe('Equipment requests (integration)', () => {
     resourceId: string,
     confirmedPickupAt = hours(2),
     returnDueAt = hours(48),
+    borrower = 'bor1',
   ) {
-    const { body } = await submit('bor1', resourceId, {
+    const { body } = await submit(borrower, resourceId, {
       proposedPickupAt: confirmedPickupAt,
       returnDueAt,
     }).expect(201);
@@ -157,6 +159,44 @@ describe('Equipment requests (integration)', () => {
 
   const sweep = () =>
     request(app.getHttpServer()).post('/api/internal/jobs/expire');
+
+  const handover = (who: string, id: string) =>
+    postAction('handover', who, id, {});
+
+  const giveBack = (
+    who: string,
+    id: string,
+    receiptConfirmed: unknown = true,
+  ) => postAction('return', who, id, { receiptConfirmed });
+
+  const list = (who: string) =>
+    request(app.getHttpServer())
+      .get('/api/equipment-requests')
+      .set('Cookie', cookies[who])
+      .expect(200);
+
+  const overdue = (who: string) =>
+    request(app.getHttpServer())
+      .get('/api/equipment-requests/overdue')
+      .set('Cookie', cookies[who]);
+
+  const accountId = async (name: string) =>
+    (
+      await prisma.account.findFirstOrThrow({
+        where: { username: `${name}_${run}` },
+      })
+    ).id;
+
+  // Reserves an item and hands it over at its pickup, T0 + 2 h.
+  async function lend(resourceId: string, returnDueAt = hours(48)) {
+    const id = await reserve(resourceId, hours(2), returnDueAt);
+    now = new Date(hours(2));
+    await handover('rm1', id).expect(201);
+    return id;
+  }
+
+  const eventTypes = async (id: string) =>
+    (await events(id)).map((event) => event.eventType).sort();
 
   it('changes the pickup, preserves occupancy and records the old and new times (TC-55)', async () => {
     const { id: resourceId } = await item();
@@ -223,8 +263,9 @@ describe('Equipment requests (integration)', () => {
   it.each([
     ['pickup', 'rm1', { newPickupAt: hours(21), expectedVersion: 2 }],
     ['cancel', 'bor1', { reason: 'Plans changed' }],
+    ['handover', 'rm2', {}],
   ] as const)(
-    'commits expiry at the cutoff before refusing %s (TC-69, TC-70)',
+    'commits expiry at the cutoff before refusing %s (TC-69, TC-70, TC-72)',
     async (action, who, body) => {
       const { id: resourceId } = await item();
       const id = await reserve(resourceId, hours(2), hours(20));
@@ -701,4 +742,305 @@ describe('Equipment requests (integration)', () => {
     });
     expect(await events(id)).toHaveLength(2);
   });
+  it.each(['rm2', 'admin'])(
+    'lets %s hand over exactly at pickup, turning the reservation into one loan (TC-73, TC-77)',
+    async (who) => {
+      const { id: resourceId } = await item();
+      const id = await reserve(resourceId);
+      now = new Date(hours(2));
+
+      const { body } = await handover(who, id).expect(201);
+      expect(body).toMatchObject({
+        status: 'ON_LOAN',
+        handedOverAt: hours(2),
+        returnDueAt: hours(48),
+        version: 3,
+      });
+      const staffId = await accountId(who);
+      expect(await stored(id)).toMatchObject({
+        handedOverBy: staffId,
+        decidedBy: await accountId('rm1'),
+      });
+
+      await handover(who, id).expect(409);
+      // After handover the Borrower can no longer cancel (FR-03-12).
+      await cancel('bor1', id, 'Plans changed').expect(409);
+      await submit('bor2', resourceId).expect(409);
+      expect(await stored(id)).toMatchObject({ status: 'ON_LOAN', version: 3 });
+      expect(
+        (await events(id)).filter(
+          (event) => event.eventType === 'HANDOVER_RECORDED',
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          actorId: staffId,
+          fromState: 'APPROVED',
+          toState: 'ON_LOAN',
+          occurredAt: new Date(hours(2)),
+        }),
+      ]);
+      expect((await list('rm1')).body).toContainEqual(
+        expect.objectContaining({
+          id,
+          status: 'ON_LOAN',
+          itemOccupancy: 'ON_LOAN',
+          overdue: false,
+        }),
+      );
+    },
+  );
+
+  it('refuses handover one second before pickup and keeps the reservation (TC-74)', async () => {
+    const { id: resourceId } = await item();
+    const id = await reserve(resourceId);
+    now = new Date(Date.parse(hours(2)) - 1000);
+
+    await handover('rm1', id).expect(409);
+    expect(await stored(id)).toMatchObject({
+      status: 'APPROVED',
+      handedOverAt: null,
+      version: 2,
+    });
+    expect(await eventTypes(id)).toEqual([
+      'EQ_REQUEST_APPROVED',
+      'EQ_REQUEST_SUBMITTED',
+    ]);
+    await submit('bor2', resourceId).expect(409);
+  });
+
+  it('refuses handover to an inactive Borrower until reactivated (TC-75)', async () => {
+    const { id: resourceId } = await item();
+    const id = await reserve(resourceId, hours(2), hours(48), 'bor3');
+    const borrowerId = await accountId('bor3');
+    await prisma.account.update({
+      where: { id: borrowerId },
+      data: { status: 'INACTIVE' },
+    });
+    now = new Date(hours(2));
+    try {
+      await handover('rm1', id).expect(409);
+      expect(await stored(id)).toMatchObject({
+        status: 'APPROVED',
+        version: 2,
+      });
+    } finally {
+      await prisma.account.update({
+        where: { id: borrowerId },
+        data: { status: 'ACTIVE' },
+      });
+    }
+    // UC-13 A3: reactivated before confirmation, inside the window.
+    await handover('rm1', id).expect(201);
+  });
+
+  it('refuses handover of an out-of-service item but allows a Hidden one (TC-76)', async () => {
+    const broken = await item();
+    const brokenId = await reserve(broken.id);
+    const hidden = await item();
+    const hiddenId = await reserve(hidden.id);
+    await prisma.resource.update({
+      where: { id: broken.id },
+      data: {
+        operationalStatus: 'OUT_OF_SERVICE',
+        outOfServiceReason: 'Damaged',
+      },
+    });
+    await prisma.resource.update({
+      where: { id: hidden.id },
+      data: { visibility: 'HIDDEN' },
+    });
+    now = new Date(hours(2));
+
+    await handover('rm1', brokenId).expect(409);
+    expect(await stored(brokenId)).toMatchObject({
+      status: 'APPROVED',
+      version: 2,
+    });
+    await handover('rm1', hiddenId).expect(201);
+  });
+
+  it('uses the changed pickup for the handover window (TC-71)', async () => {
+    const id = await reserve((await item()).id);
+    await pickup('rm1', id, hours(4)).expect(201);
+    // The old pickup (T0 + 2 h) no longer opens the window; the new one does.
+    // Stays within the 24-hour session.
+    now = new Date(hours(3));
+    await handover('rm1', id).expect(409);
+    expect(await stored(id)).toMatchObject({ status: 'APPROVED', version: 3 });
+    now = new Date(hours(4));
+    await handover('rm1', id).expect(201);
+  });
+
+  it('only staff hand over, return and list overdue loans', async () => {
+    const id = await reserve((await item()).id);
+    now = new Date(hours(2));
+    await handover('bor1', id).expect(403);
+    await handover('rm1', id).expect(201);
+    await giveBack('bor1', id).expect(403);
+    await overdue('bor1').expect(403);
+    expect(await stored(id)).toMatchObject({ status: 'ON_LOAN' });
+  });
+
+  it('records the return, keeps the actor and time, and frees the item (TC-78)', async () => {
+    const { id: resourceId } = await item();
+    const id = await lend(resourceId);
+    now = new Date(hours(10));
+
+    const { body } = await giveBack('admin', id).expect(201);
+    expect(body).toMatchObject({
+      status: 'RETURNED',
+      handedOverAt: hours(2),
+      returnedAt: hours(10),
+      version: 4,
+    });
+    const adminId = await accountId('admin');
+    expect(await stored(id)).toMatchObject({ returnedBy: adminId });
+    expect(await events(id)).toContainEqual(
+      expect.objectContaining({
+        eventType: 'RETURN_RECORDED',
+        actorId: adminId,
+        fromState: 'ON_LOAN',
+        toState: 'RETURNED',
+      }),
+    );
+    await submit('bor2', resourceId, {
+      proposedPickupAt: hours(11),
+      returnDueAt: hours(20),
+    }).expect(201);
+  });
+
+  it('refuses a return without receipt, before handover or twice, with no second event (TC-79)', async () => {
+    const reserved = await reserve((await item()).id);
+    const id = await lend((await item()).id);
+    await giveBack('rm1', reserved).expect(409);
+    expect(await stored(reserved)).toMatchObject({ status: 'APPROVED' });
+
+    await postAction('return', 'rm1', id, {}).expect(400);
+    for (const receipt of [false, 'yes', null]) {
+      await giveBack('rm1', id, receipt).expect(400);
+    }
+    expect(await stored(id)).toMatchObject({ status: 'ON_LOAN', version: 3 });
+    await giveBack('rm1', id).expect(201);
+    await giveBack('rm2', id).expect(409);
+    expect(await stored(id)).toMatchObject({ status: 'RETURNED', version: 4 });
+    expect(
+      (await eventTypes(id)).filter((type) => type === 'RETURN_RECORDED'),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'out of service',
+      { operationalStatus: 'OUT_OF_SERVICE', outOfServiceReason: 'Damaged' },
+      409,
+    ],
+    ['hidden', { visibility: 'HIDDEN' }, 403],
+  ] as const)(
+    'returns an %s item without lifting its catalog restriction (TC-80)',
+    async (_, restriction, refused) => {
+      const { id: resourceId } = await item();
+      const id = await lend(resourceId);
+      await prisma.resource.update({
+        where: { id: resourceId },
+        data: restriction,
+      });
+
+      await giveBack('rm1', id).expect(201);
+      expect(
+        await prisma.resource.findUniqueOrThrow({ where: { id: resourceId } }),
+      ).toMatchObject(restriction);
+      await submit('bor2', resourceId, {
+        proposedPickupAt: hours(3),
+        returnDueAt: hours(40),
+      }).expect(refused);
+    },
+  );
+
+  it('lists a loan as overdue only after its deadline and drops it on return (TC-81, TC-82)', async () => {
+    const id = await lend((await item()).id, hours(20));
+    const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+
+    now = new Date(hours(20));
+    expect(ids((await overdue('rm1').expect(200)).body)).not.toContain(id);
+    // Neither the deadline nor the sweep releases a loan (AC-04-05).
+    await sweep().set('Authorization', `Bearer ${jobSecret}`).expect(200);
+    expect(await stored(id)).toMatchObject({ status: 'ON_LOAN', version: 3 });
+
+    now = new Date(Date.parse(hours(20)) + 1000);
+    for (const who of ['rm2', 'admin']) {
+      expect((await overdue(who).expect(200)).body).toContainEqual(
+        expect.objectContaining({
+          id,
+          status: 'ON_LOAN',
+          overdue: true,
+          borrower: 'bor1',
+          returnDueAt: hours(20),
+        }),
+      );
+    }
+    expect((await list('bor1')).body).toContainEqual(
+      expect.objectContaining({ id, overdue: true }),
+    );
+    expect(ids((await list('bor2')).body)).not.toContain(id);
+
+    // An inactive Borrower does not block the return (UC-14 A1).
+    const borrowerId = await accountId('bor1');
+    await prisma.account.update({
+      where: { id: borrowerId },
+      data: { status: 'INACTIVE' },
+    });
+    try {
+      await giveBack('rm1', id).expect(201);
+    } finally {
+      await prisma.account.update({
+        where: { id: borrowerId },
+        data: { status: 'ACTIVE' },
+      });
+    }
+    expect(ids((await overdue('rm1').expect(200)).body)).not.toContain(id);
+    expect((await list('bor1')).body).toContainEqual(
+      expect.objectContaining({ id, status: 'RETURNED', overdue: false }),
+    );
+    expect(await eventTypes(id)).toEqual([
+      'EQ_REQUEST_APPROVED',
+      'EQ_REQUEST_SUBMITTED',
+      'HANDOVER_RECORDED',
+      'RETURN_RECORDED',
+    ]);
+  });
+
+  it('lets only one of concurrent handovers and a cancellation win (AC-03-12, AC-04-02)', async () => {
+    const id = await reserve((await item()).id);
+    now = new Date(hours(2));
+
+    const results = await Promise.all([
+      ...Array.from({ length: 10 }, (_, i) =>
+        handover(i % 2 ? 'rm1' : 'admin', id),
+      ),
+      cancel('bor1', id, 'Plans changed'),
+    ]);
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(10);
+    const { status } = await stored(id);
+    expect(['ON_LOAN', 'CANCELLED']).toContain(status);
+    expect(
+      (await eventTypes(id)).filter(
+        (type) =>
+          type === 'HANDOVER_RECORDED' || type === 'EQ_REQUEST_CANCELLED',
+      ),
+    ).toHaveLength(1);
+  }, 60000);
+
+  it('lets exactly one of concurrent returns win (AC-04-03)', async () => {
+    const id = await lend((await item()).id);
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => giveBack(i % 2 ? 'rm1' : 'rm2', id)),
+    );
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 409)).toHaveLength(9);
+    expect(
+      (await eventTypes(id)).filter((type) => type === 'RETURN_RECORDED'),
+    ).toHaveLength(1);
+  }, 60000);
 });

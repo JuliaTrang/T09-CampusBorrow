@@ -371,8 +371,14 @@ function statusBadge(status: string): { label: string; tone: string } {
 const cancellable = (request: EquipmentRequest) =>
   request.status === 'PENDING' || request.status === 'APPROVED';
 
-// Equipment part of S10 My requests.
-export function MyEquipmentRequests({ notice }: { notice?: string }) {
+// Equipment part of S10 My requests; each request opens S10a (UC-21).
+export function MyEquipmentRequests({
+  notice,
+  onOpenHistory,
+}: {
+  notice?: string;
+  onOpenHistory?: (id: string) => void;
+}) {
   const [requests, setRequests] = useState<EquipmentRequest[] | null>(null);
   const [error, setError] = useState('');
   const [cancelling, setCancelling] = useState<EquipmentRequest | null>(null);
@@ -445,7 +451,10 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
               tabIndex={0}
             >
               {requests.map((request) => {
-                const badge = statusBadge(request.status);
+                // Overdue is derived by the server and shown only on own requests (FR-04-06).
+                const badge = request.overdue
+                  ? { label: 'On loan · Overdue', tone: 'bad' }
+                  : statusBadge(request.status);
                 const pickupTime = show(
                   request.confirmedPickupAt ?? request.proposedPickupAt,
                 );
@@ -467,6 +476,16 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
                       <span className="resource-code">
                         {shortId(request.id)}
                       </span>
+                      {onOpenHistory && (
+                        <button
+                          type="button"
+                          className="btn outline"
+                          aria-label={`View history of ${request.item.name} ${shortId(request.id)}`}
+                          onClick={() => onOpenHistory(request.id)}
+                        >
+                          View history
+                        </button>
+                      )}
                       {cancellable(request) && (
                         <button
                           type="button"
@@ -505,6 +524,23 @@ export function MyEquipmentRequests({ notice }: { notice?: string }) {
                       <p className="hint">
                         Cancellation eligible before handover and requires a
                         reason; after handover return instead.
+                      </p>
+                    )}
+                    {request.status === 'ON_LOAN' &&
+                      (request.overdue ? (
+                        <p className="decision-reason">
+                          <strong>Overdue.</strong> The return deadline has
+                          passed. Return the item to staff as soon as possible.
+                        </p>
+                      ) : (
+                        <p className="hint">
+                          Handed over {show(request.handedOverAt ?? null)}.
+                          Return it to staff by the deadline.
+                        </p>
+                      ))}
+                    {request.status === 'RETURNED' && (
+                      <p className="hint">
+                        Returned {show(request.returnedAt ?? null)}.
                       </p>
                     )}
                     {request.status === 'EXPIRED' && (
