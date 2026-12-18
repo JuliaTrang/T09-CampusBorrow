@@ -34,12 +34,12 @@ The last sentence of each part names the next speaker. The next speaker starts o
 
 ## Roles during the demo
 
-| Member   | Task                                                                                                                                                                                                |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Minh     | Runs the three browser profiles (`borrower1`, `borrower2`, `manager1`) on the production site, following [§6d](6d-key-scenario-demo.md). Checks before the talk that EQ-003 has no active request.  |
-| Phuc     | Narrates slides 15–16 and waits for each screen to load before reading its line.                                                                                                                    |
-| Nhat Anh | Keeps time: signals Phuc at 12:35 (start of slide 16) and at 14:00 (cancellation). Has the [6d video](https://github.com/JuliaTrang/T09-CampusBorrow/issues/127) open on a second laptop as backup. |
-| Trang    | Calls the switch to the backup video if a step hangs for more than 15 seconds, then returns to slide 17 at 14:35.                                                                                   |
+| Member   | Task                                                                                                                                                                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Minh     | Runs the three browser profiles (`borrower1`, `borrower2`, `manager1`) on the production site, following [§6d](6d-key-scenario-demo.md). Checks before the talk that EQ-003 has no active request.                                              |
+| Phuc     | Narrates slides 15–16 and waits for each screen to load before reading its line.                                                                                                                                                                |
+| Nhat Anh | Keeps time: signals Phuc at 12:35 (start of slide 16) and at 14:00 (cancellation). Has the [6d video](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) open on a second laptop as backup. |
+| Trang    | Calls the switch to the backup video if a step hangs for more than 15 seconds, then returns to slide 17 at 14:35.                                                                                                                               |
 
 ## Q&A allocation (up to 10 minutes)
 
