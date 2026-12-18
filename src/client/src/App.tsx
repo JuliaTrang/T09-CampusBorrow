@@ -12,7 +12,14 @@ import {
   RequestEquipmentForm,
 } from './features/equipment/BorrowerEquipment';
 import type { Item } from './features/equipment/api';
+import { HandoverAndReturns } from './features/equipment/HandoverAndReturns';
 import { StaffEquipmentRequests } from './features/equipment/StaffEquipmentRequests';
+import { RequestDetails } from './features/history/RequestDetails';
+import { RequestHistory } from './features/history/RequestHistory';
+import type { Schedule } from './features/rooms/api';
+import { MyRoomBookings } from './features/rooms/MyRoomBookings';
+import { RequestRoomForm, RoomSchedule } from './features/rooms/RoomSchedule';
+import { StaffRoomRequests } from './features/rooms/StaffRoomRequests';
 
 const STAFF_MENU = [
   'Catalogue',
@@ -70,6 +77,8 @@ function initials(name: string): string {
 
 const SUBMITTED_NOTICE =
   'Request submitted as Pending. The item is not reserved until approval.';
+const BOOKING_NOTICE =
+  'Room request submitted as Pending. The room is not reserved until approval.';
 
 function App() {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
@@ -77,6 +86,14 @@ function App() {
   const [requestingItem, setRequestingItem] = useState<Item | null>(null);
   const [authNotice, setAuthNotice] = useState('');
   const [requestNotice, setRequestNotice] = useState('');
+  // The Borrower's request opened in S10a, from My requests.
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const [requestingRoom, setRequestingRoom] = useState<Schedule | null>(null);
+  const [scheduleSelection, setScheduleSelection] = useState<{
+    roomId: string;
+    date: string;
+  }>();
+  const [myTab, setMyTab] = useState<'Equipment' | 'Rooms'>('Equipment');
 
   const navRef = useRef<HTMLElement>(null);
 
@@ -110,6 +127,8 @@ function App() {
           setAuthNotice('');
           setRequestNotice('');
           setRequestingItem(null);
+          setRequestingRoom(null);
+          setScheduleSelection(undefined);
           setScreen(LANDING[signedIn.role]);
           setAccount(signedIn);
         }}
@@ -125,12 +144,20 @@ function App() {
       ? requestingItem
         ? 'Request equipment'
         : 'Resource catalogue'
-      : active;
+      : account.role === 'BORROWER' && active === 'My requests' && historyId
+        ? 'Request details and history'
+        : account.role === 'BORROWER' &&
+            active === 'Room schedule' &&
+            requestingRoom
+          ? 'Request a room'
+          : active;
 
   function openScreen(next: string) {
     setScreen(next);
     setRequestingItem(null);
+    setRequestingRoom(null);
     setRequestNotice('');
+    setHistoryId(null);
   }
 
   return (
@@ -185,7 +212,10 @@ function App() {
                 setAuthNotice('Sign-out could not be confirmed on the server.');
               }
               setRequestingItem(null);
+              setRequestingRoom(null);
+              setScheduleSelection(undefined);
               setRequestNotice('');
+              setHistoryId(null);
               setScreen('');
               setAccount(null);
             }}
@@ -209,6 +239,7 @@ function App() {
               onSubmitted={() => {
                 setRequestingItem(null);
                 setRequestNotice(SUBMITTED_NOTICE);
+                setMyTab('Equipment');
                 setScreen('My requests');
               }}
             />
@@ -216,9 +247,85 @@ function App() {
             <EquipmentCatalog onSelect={setRequestingItem} />
           )
         ) : account.role === 'BORROWER' && active === 'My requests' ? (
-          <MyEquipmentRequests notice={requestNotice} />
+          historyId ? (
+            <RequestDetails
+              id={historyId}
+              viewer="BORROWER"
+              onBack={() => setHistoryId(null)}
+            />
+          ) : (
+            <>
+              <div className="actions" role="group" aria-label="Request type">
+                {(['Equipment', 'Rooms'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    className={`btn ${tab === myTab ? '' : 'outline'}`.trim()}
+                    aria-pressed={tab === myTab}
+                    onClick={() => {
+                      setMyTab(tab);
+                      setRequestNotice('');
+                    }}
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
+              {myTab === 'Equipment' ? (
+                <MyEquipmentRequests
+                  notice={requestNotice}
+                  onOpenHistory={(id) => {
+                    setRequestNotice('');
+                    setHistoryId(id);
+                  }}
+                />
+              ) : (
+                <MyRoomBookings
+                  notice={requestNotice}
+                  onOpenHistory={(id) => {
+                    setRequestNotice('');
+                    setHistoryId(id);
+                  }}
+                />
+              )}
+            </>
+          )
+        ) : active === 'Room schedule' ? (
+          requestingRoom ? (
+            <RequestRoomForm
+              schedule={requestingRoom}
+              onBack={() => setRequestingRoom(null)}
+              onSubmitted={() => {
+                setRequestingRoom(null);
+                setRequestNotice(BOOKING_NOTICE);
+                setMyTab('Rooms');
+                setScreen('My requests');
+              }}
+            />
+          ) : (
+            <RoomSchedule
+              initial={scheduleSelection}
+              onRequest={
+                account.role === 'BORROWER'
+                  ? (schedule) => {
+                      setScheduleSelection({
+                        roomId: schedule.room.id,
+                        date: schedule.date,
+                      });
+                      setRequestingRoom(schedule);
+                    }
+                  : undefined
+              }
+            />
+          )
         ) : isStaff && active === 'Equipment requests' ? (
           <StaffEquipmentRequests role={account.role} />
+        ) : isStaff && active === 'Handover and returns' ? (
+          <HandoverAndReturns />
+        ) : isStaff && active === 'Room requests' ? (
+          <StaffRoomRequests />
+        ) : isStaff && active === 'Request history' ? (
+          <RequestHistory isAdmin={account.role === 'ADMIN'} />
         ) : (
           <section className="card">
             <p className="empty">This screen is not built yet.</p>

@@ -16,10 +16,15 @@ export interface EquipmentRequest {
   confirmedPickupAt: string | null;
   returnDueAt: string;
   collectBefore: string | null;
+  handedOverAt?: string | null;
+  returnedAt?: string | null;
+  // Derived by the server: On loan and strictly past the return deadline (FR-04-05).
+  overdue?: boolean;
   decisionReason: string | null;
   cancellationReason?: string | null;
   borrower: string;
   item: { code: string; name: string };
+  borrowerActive?: boolean;
   itemStatus?: string;
   itemOccupancy?: string | null;
 }
@@ -35,12 +40,12 @@ export class ApiError extends Error {
 }
 
 // Throws the server's message, so a failure is never shown as success (S04-07).
-async function call<T>(
-  path: string,
+export async function apiCall<T>(
+  url: string,
   init?: RequestInit,
   forbidden = 'You are not allowed to do this.',
 ): Promise<T> {
-  const response = await fetch(`/api/equipment-requests${path}`, {
+  const response = await fetch(url, {
     ...init,
     headers: { 'Content-Type': 'application/json' },
   }).catch(() => {
@@ -62,6 +67,9 @@ async function call<T>(
   }
   return body as T;
 }
+
+const call = <T>(path: string, init?: RequestInit, forbidden?: string) =>
+  apiCall<T>(`/api/equipment-requests${path}`, init, forbidden);
 
 export const listItems = () => call<Item[]>('/items');
 export const listRequests = () => call<EquipmentRequest[]>('');
@@ -107,6 +115,19 @@ export const decideRequest = (
   call<EquipmentRequest>(`/${id}/decision`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+
+// S06: RM or Admin only.
+export const listOverdue = () => call<EquipmentRequest[]>('/overdue');
+
+export const recordHandover = (id: string) =>
+  call<EquipmentRequest>(`/${id}/handover`, { method: 'POST' });
+
+// Sent only after staff confirm physical receipt (S06-04).
+export const recordReturn = (id: string) =>
+  call<EquipmentRequest>(`/${id}/return`, {
+    method: 'POST',
+    body: JSON.stringify({ receiptConfirmed: true }),
   });
 
 const UTC7_DISPLAY = new Intl.DateTimeFormat('en-GB', {

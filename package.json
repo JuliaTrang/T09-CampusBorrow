@@ -21,6 +21,7 @@
     "prepare": "husky || true",
     "test:cov": "npm run test:cov --workspaces --if-present",
     "test:int": "npm run test:int -w src/server",
+    "test:system": "npm run test:system -w src/server",
     "db:migrate": "npm run db:migrate -w src/server",
     "seed:admin": "npm run seed:admin -w src/server"
   },
