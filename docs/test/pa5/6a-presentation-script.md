@@ -68,7 +68,7 @@ Show the targets from [PA2 v2 §5.2](../../design/traceability/sources/PA2-v2-re
 
 Show the [§2.2 review](2.2-feature-status.md) of `8244735`, the production build. Label the counts **Must requirements** and show the staff queue beside them.
 
-> We reviewed ninety-three functional requirements. Of the seventy-six Must requirements, fifty-one are complete, sixteen are partial and nine are still unavailable. Those nine are account administration and staff management of resources.
+> We reviewed ninety-three functional requirements. Of the seventy-six Must requirements, fifty-one are complete, sixteen are partial and nine are still unavailable. Those nine are account administration, borrower self-registration and staff management of resources.
 >
 > Imagine two managers looking at the same Pending request. One approves it. The other tries to reject it. The server protects the first decision. The second manager sees “Not rejected” and the queue refreshes automatically. Once a request leaves the queue, staff can still look it up in Request history.
 >
@@ -112,11 +112,11 @@ Show the confirmed pickup boundary (TC-49), the expiry cutoff (TC-69) and one Pe
 
 ### 12. What the test run tells us · 08:10–09:05 · Nhat Anh
 
-Show the [QA summary](3.1-test-execution-summary.md) for `8244735`. Of 155 planned PA4 cases, 84 ran and passed (82 Must, 2 Should), 0 failed, 0 were blocked and 71 were unexecuted. The [case list](3.2-test-case-results.md) counts TC-01, TC-54 and TC-104 among the 71 because their evidence is partial. The [defect list](3.3-defect-list.md) has three defects: one retested, one awaiting a system retest and one open.
+Show the [QA summary](3.1-test-execution-summary.md) for `8244735`. Of 155 planned PA4 cases, 85 ran and passed (83 Must, 2 Should), 0 failed, 0 were blocked and 70 were unexecuted. The [case list](3.2-test-case-results.md) counts TC-01 and TC-54 among the 70 because their evidence is partial. The [defect list](3.3-defect-list.md) has three defects: one retested, one awaiting a system retest and one open.
 
-> Of the hundred and fifty-five cases we planned, we ran eighty-four. All eighty-four passed. Seventy-one are still unexecuted, including every system and acceptance case.
+> Of the hundred and fifty-five cases we planned, we ran eighty-five. All eighty-five passed. Seventy are still unexecuted, including every PA4 system and acceptance case.
 >
-> Our exit criteria require us to run every Must-have case and pass at least ninety percent of them. We ran eighty-two of the hundred and thirty-four Must-have cases, so we still miss that target. We recorded three defects. Two are fixed, and one we found while recording our video is still open.
+> Our exit criteria require us to run every Must-have case and pass at least ninety percent of them. We ran eighty-three of the hundred and thirty-four Must-have cases, so we still miss that target. We recorded three defects. Two are fixed, and one we found while recording our video is still open.
 
 ### 13. Automation and a defect we found · 09:05–10:00 · Nhat Anh
 
@@ -176,7 +176,7 @@ Use [§6d](6d-key-scenario-demo.md) for the accounts and expected results. Befor
 
 Return to the two requests on slide 1. Reveal Approved → Cancelled for the workshop, Rejected for the screening and Not reserved for the laptop.
 
-> Both clubs got an answer, only one club held the reservation, and cancellation released the laptop. Our next priority is account administration and staff management of resources, then testing the full journey with users. Thank you. We're ready for questions.
+> Both clubs got an answer, only one club held the reservation, and cancellation released the laptop. Our next priority is account administration, self-registration and staff management of resources, then testing the full journey with users. Thank you. We're ready for questions.
 
 ## Rehearsal checks
 
