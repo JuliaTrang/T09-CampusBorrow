@@ -180,7 +180,7 @@ Return to the two requests on slide 1. Reveal Approved → Cancelled for the wor
 
 ## Rehearsal checks
 
-- **Timing.** Start the demo at 11:00 and return to the final slide at 14:35. If the network stalls, switch to the matching step in the prepared [6d demo](https://github.com/JuliaTrang/T09-CampusBorrow/issues/127) clip. If the clip is unavailable, use captured screens and identify them as a walkthrough. Keep the separate [§4.3 recording](https://github.com/JuliaTrang/T09-CampusBorrow/issues/128) for the report.
+- **Timing.** Start the demo at 11:00 and return to the final slide at 14:35. If the network stalls, switch to the matching step in the prepared [6d demo](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) clip. If the clip is unavailable, use captured screens and identify them as a walkthrough. Keep the separate [§4.3 recording](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-4.3-working-software.mp4) for the report.
 - **Release build.** Check that slides 7 and 13 use the same deployed revision as the demo. Use the [§2.2 review](https://github.com/JuliaTrang/T09-CampusBorrow/pull/143) for the Must counts.
 - **QA results.** Check [§§3.1–3.3](https://github.com/JuliaTrang/T09-CampusBorrow/pull/140) for later executions and defect retests, and [§3.5](https://github.com/JuliaTrang/T09-CampusBorrow/issues/121) for browser automation results. Keep the [PA4 exit criteria](../2.6-2.7-entry-exit-defects.md) in the speaker notes.
 - **Q&A, up to 10 minutes.** Suggested leads are Trang for planning and scope, Phuc for rules and acceptance criteria, Minh for transactions and deployment, and Nhat Anh for coverage and test results.
