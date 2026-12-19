@@ -1,0 +1,17 @@
+# Keeps secrets and unrelated files out of CLI deployments
+.env
+.env.*
+**/.env
+**/.env.*
+node_modules
+**/node_modules
+**/dist
+**/coverage
+src/server/src/generated
+/docs
+/pa
+/tools
+.playwright-mcp
+task_plan.md
+findings.md
+progress.md
