@@ -59,11 +59,15 @@ function toView(
   const collectBefore =
     request.confirmedPickupAt &&
     expiryAt(request.confirmedPickupAt, request.returnDueAt);
+  // Once the sweep has stored the expiry (CANCELLED + SYSTEM_EXPIRY), it
+  // still reads as EXPIRED, not as a Borrower cancellation (DEF-003).
   const expired =
-    request.status === 'APPROVED' &&
-    !request.handedOverAt &&
-    collectBefore &&
-    now >= collectBefore;
+    (request.status === 'APPROVED' &&
+      !request.handedOverAt &&
+      collectBefore &&
+      now >= collectBefore) ||
+    (request.status === 'CANCELLED' &&
+      request.cancellationCause === 'SYSTEM_EXPIRY');
   return {
     id: request.id,
     status: expired ? 'EXPIRED' : request.status,

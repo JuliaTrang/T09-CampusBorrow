@@ -101,7 +101,20 @@ describe('equipmentStatus', () => {
     confirmedPickupAt: atHour(-2),
     returnDueAt: atHour(10),
     handedOverAt: null,
+    cancellationCause: null,
   };
+
+  it('reads an expiry stored by the sweep as Expired, a Borrower cancellation as Cancelled (DEF-003)', () => {
+    const cancelled = { ...approved, status: 'CANCELLED' };
+    expect(
+      equipmentStatus({ ...cancelled, cancellationCause: 'SYSTEM_EXPIRY' }, now)
+        .status,
+    ).toBe('EXPIRED');
+    expect(
+      equipmentStatus({ ...cancelled, cancellationCause: 'BORROWER' }, now)
+        .status,
+    ).toBe('CANCELLED');
+  });
 
   it('derives Expired at Collect before, not one millisecond earlier', () => {
     const cutoff = atHour(10);
