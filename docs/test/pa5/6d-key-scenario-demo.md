@@ -9,7 +9,7 @@ Issue [#127](https://github.com/JuliaTrang/T09-CampusBorrow/issues/127). This vi
 **Two Borrowers request the same equipment; the Resource Manager approves one request.** The approval reserves the item and rejects the other Pending request in the same transaction (FR-03-06). The approved Borrower then sees the Collect before time and cancels the reservation before handover.
 
 - **Environment:** production, <https://campusborrow-web.vercel.app>. All times are shown in UTC+7.
-- **Accounts:** `borrower1`, `borrower2` (Borrower) and `manager1` (Resource Manager). The password is shared privately, never in the repository.
+- **Accounts:** `borrower1`, `borrower2` (Borrower) and `manager1` (Resource Manager). The passwords are in `T09-PA5-test-accounts.txt` of the Moodle submission ([4.1](4.1-deployment-environment.md#test-accounts)), never in the repository.
 - **Data:** EQ-001 to EQ-003 in service and EQ-004 Out of service (“Broken cable”), all in Store A.
 
 ## Preparing the data
