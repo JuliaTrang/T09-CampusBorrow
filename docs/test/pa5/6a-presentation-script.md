@@ -40,7 +40,7 @@ Show four names and one artifact for each. Use the [PA1 plan](../../../pa/PA1/T0
 
 Show the 13 December release-candidate target, the [15 December expiry fix](https://github.com/JuliaTrang/T09-CampusBorrow/pull/141) and the remaining work. Label the hours on slide 3 as an estimate.
 
-> We planned to settle the release candidate by December thirteenth. On the fifteenth we were still merging a fix for equipment that looked reserved after its pickup deadline. Room booking and physical handover were still missing then; they were merged on the seventeenth, four days after the target.
+> We planned to settle the release candidate by December thirteenth. On the fifteenth we were still merging a fix for equipment that looked reserved after its pickup deadline. We also had working equipment requests while room booking and physical handover were still missing.
 >
 > That left us with two risks. A reservation could be wrong, and our report could promise more than we could demonstrate. Phuc will show how we checked both against the requirements.
 
@@ -66,13 +66,13 @@ Show the targets from [PA2 v2 §5.2](../../design/traceability/sources/PA2-v2-re
 
 ### 7. What is ready to show? · 04:00–04:55 · Phuc
 
-Show the [§2.2 review](2.2-feature-status.md) of `8244735`, the production build. Label the counts **Must requirements** and show the staff queue beside them.
+Show the [§2.2 review](https://github.com/JuliaTrang/T09-CampusBorrow/blob/f2f8b6bf3510752fad15ca029cc8d319a61ca5df/docs/test/pa5/2.2-feature-status.md) of `e685959`. Label the counts **Must requirements** and show the staff queue beside them.
 
-> We reviewed ninety-three functional requirements. Of the seventy-six Must requirements, fifty-one are complete, sixteen are partial and nine are still unavailable. Those nine are account administration and staff management of resources.
+> We reviewed ninety-three functional requirements. Of the seventy-six Must requirements, twelve were complete, twenty-five were partial and thirty-nine were unavailable in the build we reviewed.
 >
-> Imagine two managers looking at the same Pending request. One approves it. The other tries to reject it. The server protects the first decision. The second manager sees “Not rejected” and the queue refreshes automatically. Once a request leaves the queue, staff can still look it up in Request history.
+> Imagine two managers looking at the same Pending request. One approves it. The other tries to reject it. The server protects the first decision. The second manager sees “Not rejected” and the queue refreshes automatically. Staff still need a history screen to look up decisions once requests leave that queue.
 >
-> Our live demo follows the equipment workflow up to cancellation; the report video also shows rooms, handover and returns. Minh will explain how the system protects that reservation when requests arrive together.
+> Our demo follows the equipment workflow up to cancellation. Minh will explain how the system protects that reservation when requests arrive together.
 
 ## Design and implementation
 
@@ -112,19 +112,19 @@ Show the confirmed pickup boundary (TC-49), the expiry cutoff (TC-69) and one Pe
 
 ### 12. What the test run tells us · 08:10–09:05 · Nhat Anh
 
-Show the [QA summary](3.1-test-execution-summary.md) for `8244735`. Of 155 planned PA4 cases, 84 ran and passed (82 Must, 2 Should), 0 failed, 0 were blocked and 71 were unexecuted. The [case list](3.2-test-case-results.md) counts TC-01, TC-54 and TC-104 among the 71 because their evidence is partial. The [defect list](3.3-defect-list.md) has three defects: one retested, one awaiting a system retest and one open.
+Show the [16 December QA summary](https://github.com/JuliaTrang/T09-CampusBorrow/blob/a631f1061edad4a0a0454926817ece3a2efe8655/docs/test/pa5/3.1-test-execution-summary.md) for `1bf745f`. Of 155 planned PA4 cases, 36 ran and passed (34 Must, 2 Should), 0 failed, 0 were blocked and 119 were unexecuted. The [case list](https://github.com/JuliaTrang/T09-CampusBorrow/blob/a631f1061edad4a0a0454926817ece3a2efe8655/docs/test/pa5/3.2-test-case-results.md) counts TC-01, TC-54 and TC-119 among the 119. Both [recorded defects](https://github.com/JuliaTrang/T09-CampusBorrow/blob/a631f1061edad4a0a0454926817ece3a2efe8655/docs/test/pa5/3.3-defect-list.md) have fixes awaiting retest.
 
-> Of the hundred and fifty-five cases we planned, we ran eighty-four. All eighty-four passed. Seventy-one are still unexecuted, including every system and acceptance case.
+> Of the hundred and fifty-five cases we planned, we ran thirty-six. All thirty-six passed. A hundred and nineteen were still unexecuted, including every system and acceptance case.
 >
-> Our exit criteria require us to run every Must-have case and pass at least ninety percent of them. We ran eighty-two of the hundred and thirty-four Must-have cases, so we still miss that target. We recorded three defects. Two are fixed, and one we found while recording our video is still open.
+> Our exit criteria require us to run every Must-have case and pass at least ninety percent of them. We ran just thirty-four of the hundred and thirty-four Must-have cases, so we missed that target. Review also uncovered two defects. We fixed both, and the QA team still needs to retest them.
 
 ### 13. Automation and a defect we found · 09:05–10:00 · Nhat Anh
 
-Show the deployed build `8244735` and its [CI run](https://github.com/JuliaTrang/T09-CampusBorrow/actions/runs/50277886713). Label the 423 automated checks separately from the PA4 cases: 252 API unit tests, 80 web tests and 91 integration tests, plus the 4 [§3.5 system tests](3.5-automated-system-tests.md). Show the [equipment race test](../../../src/server/test/equipment-request.int-spec.ts), the [room race test](../../../src/server/test/room-booking.int-spec.ts) and [fix #141](https://github.com/JuliaTrang/T09-CampusBorrow/pull/141).
+Show the [deployed build](https://github.com/JuliaTrang/T09-CampusBorrow/issues/124#issuecomment-7745697714) `e685959` and its [CI run](https://github.com/JuliaTrang/T09-CampusBorrow/actions/runs/49616400371). Label the 184 automated checks separately from the PA4 cases. The [§3.4 snapshot](3.4-unit-tests-coverage.md) at `1bf745f` had 181 checks, including 26 web tests. [Three staff queue tests](../../../src/client/src/features/equipment/StaffEquipmentRequests.spec.tsx) in [#145](https://github.com/JuliaTrang/T09-CampusBorrow/pull/145) brought the web count to 29. Show the [equipment race test](../../../src/server/test/equipment-request.int-spec.ts) and [fix #141](https://github.com/JuliaTrang/T09-CampusBorrow/pull/141).
 
-> Several automated checks can cover parts of one planned case. Our deployed build has two hundred and fifty-two API unit tests, eighty web tests and ninety-one integration tests. Two integration tests send twenty competing approvals, one for a laptop and one for overlapping room bookings. Each time exactly one wins.
+> Several automated checks can cover parts of one planned case. Our deployed build has one hundred and seven API unit tests, twenty-nine web unit tests and forty-eight integration tests. One integration test sent twenty competing approvals. One succeeded, nineteen returned conflicts, and the database held exactly one approved request.
 >
-> One defect was visible in the catalogue. An item could still look reserved after the pickup window closed. The catalogue now checks the deadline whenever it loads. The open one is a label: after the expiry job runs, a Borrower sees Cancelled instead of Expired, although the history shows the right reason. Trang will share what we'd change in our process.
+> One defect was visible in the catalogue. An item could still look reserved after the pickup window closed. The catalogue now checks the deadline whenever it loads. The other fix refreshes the staff queue after a conflict, as Phuc showed earlier. Trang will share what we'd change in our process.
 
 ## Retrospective and AI use
 
@@ -176,11 +176,11 @@ Use [§6d](6d-key-scenario-demo.md) for the accounts and expected results. Befor
 
 Return to the two requests on slide 1. Reveal Approved → Cancelled for the workshop, Rejected for the screening and Not reserved for the laptop.
 
-> Both clubs got an answer, only one club held the reservation, and cancellation released the laptop. Our next priority is account administration and staff management of resources, then testing the full journey with users. Thank you. We're ready for questions.
+> Both clubs got an answer, only one club held the reservation, and cancellation released the laptop. Our next priority is to extend that same accountability through physical handover and return, then test the full journey with users. Thank you. We're ready for questions.
 
 ## Rehearsal checks
 
 - **Timing.** Start the demo at 11:00 and return to the final slide at 14:35. If the network stalls, switch to the matching step in the prepared [6d demo](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) clip. If the clip is unavailable, use captured screens and identify them as a walkthrough. Keep the separate [§4.3 recording](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-4.3-working-software.mp4) for the report.
-- **Release build.** Check that slides 7 and 13 use `8244735`, the deployed revision, and that production still runs it before the talk. Use the [§2.2 review](2.2-feature-status.md) for the Must counts.
-- **QA results.** Check [§§3.1–3.3](3.1-test-execution-summary.md) for later executions and defect retests, and [§3.5](3.5-automated-system-tests.md) for the system test results. Keep the [PA4 exit criteria](../2.6-2.7-entry-exit-defects.md) in the speaker notes.
+- **Release build.** Check that slides 7 and 13 use the same deployed revision as the demo. Use the [§2.2 review](https://github.com/JuliaTrang/T09-CampusBorrow/pull/143) for the Must counts.
+- **QA results.** Check [§§3.1–3.3](https://github.com/JuliaTrang/T09-CampusBorrow/pull/140) for later executions and defect retests, and [§3.5](https://github.com/JuliaTrang/T09-CampusBorrow/issues/121) for browser automation results. Keep the [PA4 exit criteria](../2.6-2.7-entry-exit-defects.md) in the speaker notes.
 - **Q&A, up to 10 minutes.** Suggested leads are Trang for planning and scope, Phuc for rules and acceptance criteria, Minh for transactions and deployment, and Nhat Anh for coverage and test results.
