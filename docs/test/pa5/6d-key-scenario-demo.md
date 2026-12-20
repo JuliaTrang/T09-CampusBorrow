@@ -2,29 +2,20 @@
 
 Issue [#127](https://github.com/JuliaTrang/T09-CampusBorrow/issues/127). This video does not replace the 4.3 video.
 
-**Video:** [CampusBorrow-6d-demo.webm](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) (4:30, WebM, attached to the [pa5-videos](https://github.com/JuliaTrang/T09-CampusBorrow/releases/tag/pa5-videos) pre-release because the docs check does not allow video files in `docs/`), recorded on production on 16/12/2026 with the UI of `main` at `e685959`.
+**Video:** [CampusBorrow-6d-demo.webm](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) (4:30, WebM), in the [pa5-videos](https://github.com/JuliaTrang/T09-CampusBorrow/releases/tag/pa5-videos) pre-release. Recorded on production on 16/12/2026 with the UI of `main` at `e685959`.
 
 ## Scenario
 
-**Two Borrowers request the same equipment; the Resource Manager approves one request.** The approval reserves the item and rejects the other Pending request in the same transaction (FR-03-06). The approved Borrower then sees the Collect before time and cancels the reservation before handover.
+Two Borrowers request the same equipment and the Resource Manager approves one request. The approval reserves the item and rejects the other Pending request in the same transaction (FR-03-06). The approved Borrower then sees the Collect before time and cancels before handover.
 
-- **Environment:** production, <https://campusborrow-web.vercel.app>. All times are shown in UTC+7.
-- **Accounts:** `borrower1`, `borrower2` (Borrower) and `manager1` (Resource Manager). The passwords are in `T09-PA5-test-accounts.txt` of the Moodle submission ([4.1](4.1-deployment-environment.md#test-accounts)), never in the repository.
-- **Data:** EQ-001 to EQ-003 in service and EQ-004 Out of service (“Broken cable”), all in Store A.
-
-## Preparing the data
-
-Run once against the production database, with the production values in `src/server/.env` and the demo password in `DEMO_PASSWORD`:
-
-```bash
-npm run seed:demo -w src/server
-```
-
-The script skips accounts and items that already exist. Before recording, check that EQ-003 has no Pending or Approved request: otherwise use another in-service item.
+- **Environment:** production, <https://campusborrow-web.vercel.app> (`/api/health` returns `{"status":"ok"}`). All times are UTC+7.
+- **Accounts:** `borrower1`, `borrower2` (Borrower) and `manager1` (Resource Manager). Passwords are in `T09-PA5-test-accounts.txt` of the Moodle submission ([4.1](4.1-deployment-environment.md#test-accounts)), never in the repository.
+- **Data:** EQ-001 to EQ-003 in service and EQ-004 Out of service (“Broken cable”), all in Store A. Seeded once with `npm run seed:demo -w src/server` (production values in `src/server/.env`, demo password in `DEMO_PASSWORD`); the script skips accounts and items that already exist. EQ-003 must have no Pending or Approved request; otherwise use another in-service item.
+- **Recording:** browser window 1366 × 768 or larger; after each action, wait 2 – 3 seconds for the list to reload.
 
 ## Steps and expected outcomes
 
-Use a pickup time tomorrow at 09:00 and a return deadline tomorrow at 18:00.
+Pickup tomorrow at 09:00, return deadline tomorrow at 18:00.
 
 | #   | Account     | Action                                                                                                                    | Expected outcome                                                                                                                                        |
 | --- | ----------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,10 +27,3 @@ Use a pickup time tomorrow at 09:00 and a return deadline tomorrow at 18:00.
 | 6   | `borrower2` | Reload My requests.                                                                                                       | The request is Rejected with the reason “Equipment has been reserved for another request”.                                                              |
 | 7   | `borrower1` | Reload My requests.                                                                                                       | The request is Approved and shows Pickup, Collect before and Return deadline. Catalogue shows EQ-003 as Reserved or on loan.                            |
 | 8   | `borrower1` | Press **Cancel request**, enter a reason, press **Confirm cancellation**.                                                 | “Request cancelled”; the status is Cancelled. EQ-003 is Not reserved again in the Catalogue.                                                            |
-
-## Checks before recording
-
-- `https://campusborrow-web.vercel.app/api/health` returns `{"status":"ok"}`.
-- All three demo accounts can sign in.
-- After each action, wait until the list has reloaded (about 2 – 3 seconds on production) before moving on.
-- The browser window is 1366 × 768 or larger, so each screen fits without scrolling.
