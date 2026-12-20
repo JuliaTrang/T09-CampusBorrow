@@ -2,48 +2,48 @@
 
 CampusBorrow · Team T09 TetraBo · [Issue #125](https://github.com/JuliaTrang/T09-CampusBorrow/issues/125) · WBS 7.1.1
 
-Allocation for the 15-minute presentation and up to 10 minutes of Q&A. It follows the running order and slide numbers in the [6a script](6a-presentation-script.md) (17 slides). When the final [6b slides](https://github.com/JuliaTrang/T09-CampusBorrow/issues/126) are merged, the slide numbers here are checked against them; the speakers and times stay the same unless a rehearsal shows a member below two minutes.
+Allocation for the 15-minute talk and up to 10 minutes of Q&A, using the slide numbers and running order of the [6a script](6a-presentation-script.md) (19 slides).
 
 ## Speaking time per member
 
-Every member must speak for at least two minutes. Operating the demo does not count as speaking time.
+Every member speaks for at least two minutes. Operating the demo does not count.
 
-| Member   | Role             | Slides          | Speaking time | Topic                                                          |
-| -------- | ---------------- | --------------- | ------------: | -------------------------------------------------------------- |
-| Trang    | Team Lead / PM   | 1–4, 14, 17     |          3:50 | Problem, users, team, plan vs. actual, retrospective, closing  |
-| Phuc     | Business Analyst | 5–7, demo 15–16 |          6:05 | Use cases, key NFRs, feature status; narrates the demo         |
-| Minh     | Developer        | 8–10            |          2:30 | Architecture, concurrent approvals, pickup expiry; runs demo   |
-| Nhat Anh | Tester / QA      | 11–13           |          2:35 | Test design, results against exit criteria, automation, defect |
-|          |                  | **Total**       |     **15:00** |                                                                |
+| Member   | Role           | Slides          | Speaking time | Topic                                                           |
+| -------- | -------------- | --------------- | ------------: | --------------------------------------------------------------- |
+| Trang    | Team Lead / PM | 1–5, 16, 19     |          3:45 | Problem, position, users, team, plan vs. actual, retro, closing |
+| Phuc     | BA / Designer  | 6–9, demo 17–18 |          6:10 | Use case model, key NFRs, feature status; narrates the demo     |
+| Minh     | Developer      | 10–12           |          2:30 | Architecture, concurrent approvals, pickup expiry; runs demo    |
+| Nhat Anh | Tester / QA    | 13–15           |          2:35 | Test design, results against exit criteria, automation, defect  |
+|          |                | **Total**       |     **15:00** |                                                                 |
 
-Minh and Nhat Anh have about 30 seconds above the minimum. If a rehearsal runs long, shorten Trang's or Phuc's lines, never theirs.
+Minh and Nhat Anh are only about 30 seconds above the minimum. If a rehearsal runs long, cut Trang's or Phuc's lines, not theirs.
 
 ## Running order and handovers
 
-The last sentence of each part names the next speaker. The next speaker starts on that cue without a pause.
+Each part ends with a line naming the next speaker, who starts straight away.
 
 | Clock       | Slides | Speaker                      | Hands over with                                                       |
 | ----------- | ------ | ---------------------------- | --------------------------------------------------------------------- |
-| 00:00–02:25 | 1–4    | Trang                        | “Phuc will show how we checked both against the requirements.”        |
-| 02:25–04:55 | 5–7    | Phuc                         | “Minh will explain how the system protects that reservation …”        |
-| 04:55–07:25 | 8–10   | Minh                         | “Nhat Anh will show how we tested these boundaries.”                  |
-| 07:25–10:00 | 11–13  | Nhat Anh                     | “Trang will share what we'd change in our process.”                   |
-| 10:00–11:00 | 14     | Trang                        | “Phuc and Minh will now show the working path.”                       |
-| 11:00–14:35 | 15–16  | Phuc narrates, Minh operates | “Trang, back to you.”                                                 |
-| 14:35–15:00 | 17     | Trang                        | “Thank you. We're ready for questions.” Q&A starts (see table below). |
+| 00:00–02:40 | 1–5    | Trang                        | “Phuc will show how we checked both against the requirements.”        |
+| 02:40–05:15 | 6–9    | Phuc                         | “Minh will explain how the system protects that reservation …”        |
+| 05:15–07:45 | 10–12  | Minh                         | “Nhat Anh will show how we tested these boundaries.”                  |
+| 07:45–10:20 | 13–15  | Nhat Anh                     | “Trang will share what we'd change in our process.”                   |
+| 10:20–11:00 | 16     | Trang                        | “Phuc and Minh will now show the working path.”                       |
+| 11:00–14:35 | 17–18  | Phuc narrates, Minh operates | “Trang, back to you.”                                                 |
+| 14:35–15:00 | 19     | Trang                        | “Thank you. We're ready for questions.” Q&A starts (see table below). |
 
 ## Roles during the demo
 
-| Member   | Task                                                                                                                                                                                                                                            |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Minh     | Runs the three browser profiles (`borrower1`, `borrower2`, `manager1`) on the production site, following [§6d](6d-key-scenario-demo.md). Checks before the talk that EQ-003 has no active request.                                              |
-| Phuc     | Narrates slides 15–16 and waits for each screen to load before reading its line.                                                                                                                                                                |
-| Nhat Anh | Keeps time: signals Phuc at 12:35 (start of slide 16) and at 14:00 (cancellation). Has the [6d video](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) open on a second laptop as backup. |
-| Trang    | Calls the switch to the backup video if a step hangs for more than 15 seconds, then returns to slide 17 at 14:35.                                                                                                                               |
+| Member   | Task                                                                                                                                                                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Minh     | Runs the three browser profiles (`borrower1`, `borrower2`, `manager1`) on production, following [§6d](6d-key-scenario-demo.md). Checks before the talk that EQ-003 has no active request.                                                    |
+| Phuc     | Narrates slides 17–18, reading each line only after the screen has loaded.                                                                                                                                                                   |
+| Nhat Anh | Keeps time: signals Phuc at 12:35 (start of slide 18) and 14:00 (cancellation). Has the [6d video](https://github.com/JuliaTrang/T09-CampusBorrow/releases/download/pa5-videos/CampusBorrow-6d-demo.webm) open on a second laptop as backup. |
+| Trang    | Switches to the backup video if a step hangs for more than 15 seconds, then returns to slide 19 at 14:35.                                                                                                                                    |
 
 ## Q&A allocation (up to 10 minutes)
 
-Trang takes each question, repeats it briefly and names who answers. The lead answers in about one minute; the backup adds only what is missing. For anything not done yet, answer with the status in the report (§2.2 for features, §3.1 for test results) instead of describing planned work as finished.
+Trang takes each question, repeats it briefly and names who answers. The lead answers in about one minute; the backup only adds what is missing. For unfinished work, give the status from the report (§2.2 for features, §3.1 for test results) and don't present plans as done.
 
 | Question group                                                          | Lead     | Backup   | Report sections to point to |
 | ----------------------------------------------------------------------- | -------- | -------- | --------------------------- |
@@ -57,7 +57,7 @@ Trang takes each question, repeats it briefly and names who answers. The lead an
 
 ## Rehearsal checks
 
-- Run one full timed rehearsal in English with the final slides and the production demo. Record each member's time; any member under 2:15 gets lines moved from Trang or Phuc.
-- Each speaker advances their own slides; Minh's screen is shared from slide 15 to slide 16.
-- Check that the numbers spoken on slides 7, 12 and 13 match the merged §2.2, §3.1–§3.3 and §3.4.
-- Run a practice Q&A of five questions, one from each of the first five groups above.
+- One full timed rehearsal in English with the final slides and the production demo. Anyone under 2:15 gets lines moved from Trang or Phuc.
+- Each speaker advances their own slides; Minh's screen is shared for slides 17–18.
+- The numbers on slides 9, 14 and 15 match §2.2, §3.1–§3.3 and §3.4.
+- A practice Q&A of five questions, one from each of the first five groups above.
