@@ -22,6 +22,7 @@
     "test:cov": "npm run test:cov --workspaces --if-present",
     "test:int": "npm run test:int -w src/server",
     "test:system": "npm run test:system -w src/server",
+    "test:e2e": "npm run test:e2e -w src/client",
     "db:migrate": "npm run db:migrate -w src/server",
     "seed:admin": "npm run seed:admin -w src/server"
   },
