@@ -560,6 +560,20 @@ h3 .muted {
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
 }
+.resource-filters {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.panel-form {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--hairline); /* taste-skill-ignore: form section boundary */
+}
+.check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: start;
+}
 .catalog-table th,
 .catalog-table td {
   padding: var(--space-3) var(--space-4);

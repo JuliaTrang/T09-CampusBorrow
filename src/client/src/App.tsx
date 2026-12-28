@@ -5,7 +5,9 @@ import {
   type Account,
   type Role,
 } from './features/auth/api';
+import { Accounts } from './features/accounts/Accounts';
 import { LoginPage } from './features/auth/LoginPage';
+import { RegisterPage } from './features/auth/RegisterPage';
 import {
   EquipmentCatalog,
   MyEquipmentRequests,
@@ -16,6 +18,7 @@ import { HandoverAndReturns } from './features/equipment/HandoverAndReturns';
 import { StaffEquipmentRequests } from './features/equipment/StaffEquipmentRequests';
 import { RequestDetails } from './features/history/RequestDetails';
 import { RequestHistory } from './features/history/RequestHistory';
+import { ManageResources } from './features/resources/ManageResources';
 import type { Schedule } from './features/rooms/api';
 import { MyRoomBookings } from './features/rooms/MyRoomBookings';
 import { RequestRoomForm, RoomSchedule } from './features/rooms/RoomSchedule';
@@ -85,6 +88,7 @@ function App() {
   const [screen, setScreen] = useState('');
   const [requestingItem, setRequestingItem] = useState<Item | null>(null);
   const [authNotice, setAuthNotice] = useState('');
+  const [registering, setRegistering] = useState(false);
   const [requestNotice, setRequestNotice] = useState('');
   // The Borrower's request opened in S10a, from My requests.
   const [historyId, setHistoryId] = useState<string | null>(null);
@@ -119,10 +123,26 @@ function App() {
     );
   }
 
+  if (account === null && registering) {
+    return (
+      <RegisterPage
+        onBack={() => setRegistering(false)}
+        onRegistered={(username) => {
+          setAuthNotice(`Account ${username} created. Sign in to continue.`);
+          setRegistering(false);
+        }}
+      />
+    );
+  }
+
   if (account === null) {
     return (
       <LoginPage
         notice={authNotice}
+        onRegister={() => {
+          setAuthNotice('');
+          setRegistering(true);
+        }}
         onSignedIn={(signedIn) => {
           setAuthNotice('');
           setRequestNotice('');
@@ -318,6 +338,12 @@ function App() {
               }
             />
           )
+        ) : isStaff && active === 'Catalogue' ? (
+          <ManageResources key="catalogue" readOnly />
+        ) : isStaff && active === 'Manage resources' ? (
+          <ManageResources key="manage" />
+        ) : account.role === 'ADMIN' && active === 'Accounts' ? (
+          <Accounts ownId={account.id} />
         ) : isStaff && active === 'Equipment requests' ? (
           <StaffEquipmentRequests role={account.role} />
         ) : isStaff && active === 'Handover and returns' ? (
@@ -326,11 +352,7 @@ function App() {
           <StaffRoomRequests />
         ) : isStaff && active === 'Request history' ? (
           <RequestHistory isAdmin={account.role === 'ADMIN'} />
-        ) : (
-          <section className="card">
-            <p className="empty">This screen is not built yet.</p>
-          </section>
-        )}
+        ) : null}
       </main>
     </div>
   );

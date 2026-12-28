@@ -34,6 +34,29 @@ export async function signIn(
   return (await response.json()) as Account;
 }
 
+// Creates a Borrower account; the server refuses any other role (UC-06).
+export async function register(input: {
+  displayName: string;
+  username: string;
+  email: string;
+  password: string;
+  passwordConfirmation: string;
+}): Promise<Account> {
+  const retry = 'The account could not be created. Try again.';
+  const response = await fetch('/api/accounts/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  }).catch(() => {
+    throw new Error(retry);
+  });
+  if (response.status === 400 || response.status === 409) {
+    throw new Error(((await response.json()) as { message: string }).message);
+  }
+  if (!response.ok) throw new Error(retry);
+  return (await response.json()) as Account;
+}
+
 // False when the server did not confirm that the token was revoked (S01-06).
 export async function signOut(): Promise<boolean> {
   const response = await fetch('/api/auth/logout', { method: 'POST' }).catch(

@@ -5,9 +5,11 @@ import { signIn, type Account } from './api';
 export function LoginPage({
   notice,
   onSignedIn,
+  onRegister,
 }: {
   notice?: string;
   onSignedIn: (account: Account) => void;
+  onRegister: () => void;
 }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -65,6 +67,9 @@ export function LoginPage({
           disabled={busy || !identifier.trim() || !password}
         >
           Sign in
+        </button>
+        <button type="button" className="link-button" onClick={onRegister}>
+          Create Borrower account
         </button>
         {error && (
           <div className="alert" role="alert">
