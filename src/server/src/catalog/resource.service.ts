@@ -9,8 +9,7 @@ import { Clock } from '../common/clock.js';
 import { PrismaService } from '../common/prisma.service.js';
 import type { Tx } from '../common/tx.js';
 import { expiryAt, occupiesAt, requireText } from '../equipment-loan/rules.js';
-import type { Prisma } from '../generated/prisma/client.js';
-import type { Resource } from '../generated/prisma/client.js';
+import type { Prisma, Resource } from '../generated/prisma/client.js';
 import { HistoryService } from '../history/history.service.js';
 import { PAGE_SIZE, requirePage } from '../history/rules.js';
 import {
@@ -56,6 +55,21 @@ const oneOf = <const T extends string>(
   return value as T;
 };
 
+const ACTIVE_USE = {
+  where: { status: { in: ['APPROVED', 'ON_LOAN'] } },
+  select: { status: true, confirmedPickupAt: true, returnDueAt: true },
+} satisfies Prisma.Resource$equipmentRequestsArgs;
+
+// Reserved and On loan are shown apart from the operational status (FR-02-04).
+function usageAt(
+  requests: Parameters<typeof occupiesAt>[0][],
+  now: Date,
+): 'RESERVED' | 'ON_LOAN' | null {
+  const active = requests.find((r) => occupiesAt(r, now));
+  if (!active) return null;
+  return active.status === 'ON_LOAN' ? 'ON_LOAN' : 'RESERVED';
+}
+
 // CMP-03 ResourceService: catalog reads for loans and bookings, and staff
 // catalog management (UC-08, UC-09; FR-02-02, FR-02-05, FR-02-07).
 @Injectable()
@@ -83,17 +97,14 @@ export class ResourceService {
         name: true,
         location: true,
         operationalStatus: true,
-        equipmentRequests: {
-          where: { status: { in: ['APPROVED', 'ON_LOAN'] } },
-          select: { status: true, confirmedPickupAt: true, returnDueAt: true },
-        },
+        equipmentRequests: ACTIVE_USE,
       },
     });
     const now = this.clock.now();
-    return items.map(({ equipmentRequests, ...item }) => ({
-      ...item,
-      occupied: equipmentRequests.some((r) => occupiesAt(r, now)),
-    }));
+    return items.map(({ equipmentRequests, ...item }) => {
+      const usage = usageAt(equipmentRequests, now);
+      return { ...item, occupied: usage !== null, usage };
+    });
   }
 
   // Rooms for the schedule; Borrowers never discover hidden rooms (FR-02-06).
@@ -138,10 +149,20 @@ export class ResourceService {
         orderBy: { code: 'asc' },
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
+        include: { equipmentRequests: ACTIVE_USE },
       }),
       this.prisma.resource.count({ where }),
     ]);
-    return { items, page, pageSize: PAGE_SIZE, total };
+    const now = this.clock.now();
+    return {
+      items: items.map(({ equipmentRequests, ...item }) => ({
+        ...item,
+        usage: usageAt(equipmentRequests, now),
+      })),
+      page,
+      pageSize: PAGE_SIZE,
+      total,
+    };
   }
 
   // New resources start Hidden and Out of service until staff confirm

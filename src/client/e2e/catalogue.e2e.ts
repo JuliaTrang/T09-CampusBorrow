@@ -76,7 +76,7 @@ test.describe('3.5 web system tests: UC-07 Browse and search resources', () => {
       'In service',
     );
     await expect(selected.getByRole('definition').nth(1)).toHaveText(
-      /Not reserved|Reserved or on loan/,
+      /Not reserved|Reserved|On loan/,
     );
 
     // Leave without submitting, so nothing is written.

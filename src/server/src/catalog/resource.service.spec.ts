@@ -35,6 +35,7 @@ describe('ResourceService', () => {
   it('lists visible equipment in code order and exposes occupancy without reservation rows', async () => {
     const free = { id: '1', code: 'EQ-01', name: 'Projector' };
     const reserved = { id: '2', code: 'EQ-02', name: 'Camera' };
+    const loaned = { id: '4', code: 'EQ-04', name: 'Tripod' };
     const expired = { id: '3', code: 'EQ-03', name: 'Laptop' };
     const approvedUntil = (h: number) => ({
       status: 'APPROVED',
@@ -45,6 +46,10 @@ describe('ResourceService', () => {
       Promise.resolve([
         { ...free, equipmentRequests: [] },
         { ...reserved, equipmentRequests: [approvedUntil(1)] },
+        {
+          ...loaned,
+          equipmentRequests: [{ ...approvedUntil(-1), status: 'ON_LOAN' }],
+        },
         // Past its collect-before time but not yet swept (ADR-005).
         { ...expired, equipmentRequests: [approvedUntil(0)] },
       ]),
@@ -56,9 +61,10 @@ describe('ResourceService', () => {
     );
 
     await expect(service.listVisibleEquipment()).resolves.toEqual([
-      { ...free, occupied: false },
-      { ...reserved, occupied: true },
-      { ...expired, occupied: false },
+      { ...free, occupied: false, usage: null },
+      { ...reserved, occupied: true, usage: 'RESERVED' },
+      { ...loaned, occupied: true, usage: 'ON_LOAN' },
+      { ...expired, occupied: false, usage: null },
     ]);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({

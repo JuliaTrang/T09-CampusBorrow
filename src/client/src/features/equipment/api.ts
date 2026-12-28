@@ -5,6 +5,8 @@ export interface Item {
   location: string;
   operationalStatus: 'IN_SERVICE' | 'OUT_OF_SERVICE';
   occupied: boolean;
+  // Why it is occupied, without saying by whom (FR-02-04).
+  usage?: 'RESERVED' | 'ON_LOAN' | null;
 }
 
 export interface EquipmentRequest {
@@ -27,6 +29,11 @@ export interface EquipmentRequest {
   borrowerActive?: boolean;
   itemStatus?: string;
   itemOccupancy?: string | null;
+}
+
+export function usageLabel(item: Item): string {
+  if (item.usage) return item.usage === 'ON_LOAN' ? 'On loan' : 'Reserved';
+  return item.occupied ? 'Reserved or on loan' : 'Not reserved';
 }
 
 export class ApiError extends Error {

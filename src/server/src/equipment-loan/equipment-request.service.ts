@@ -285,6 +285,7 @@ export class EquipmentRequestService {
             targetId: id,
             toState: 'REJECTED',
             reason: AUTO_REJECT_REASON,
+            details: { winningRequestId: requestId },
           });
         }
       }

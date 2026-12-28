@@ -14,9 +14,12 @@ import {
   show,
   submitRequest,
   toIso,
+  usageLabel,
   type EquipmentRequest,
   type Item,
 } from './api';
+
+const PAGE_SIZE = 20; // BR-14
 
 // Equipment part of S03 Catalogue.
 export function EquipmentCatalog({
@@ -28,6 +31,7 @@ export function EquipmentCatalog({
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [operationalStatus, setOperationalStatus] = useState('');
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     listItems()
@@ -59,6 +63,9 @@ export function EquipmentCatalog({
       `${item.code} ${item.name}`.toLowerCase().includes(query),
   );
 
+  const pages = Math.ceil(matches.length / PAGE_SIZE);
+  const shown = matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
     <section className="card catalogue" aria-label="Equipment catalogue">
       <header className="panel-head">
@@ -73,7 +80,10 @@ export function EquipmentCatalog({
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
           />
         </label>
         <div className="field">
@@ -81,7 +91,10 @@ export function EquipmentCatalog({
           <select
             id="catalog-operational-status"
             value={operationalStatus}
-            onChange={(event) => setOperationalStatus(event.target.value)}
+            onChange={(event) => {
+              setOperationalStatus(event.target.value);
+              setPage(1);
+            }}
           >
             <option value="">All statuses</option>
             <option value="IN_SERVICE">In-service equipment</option>
@@ -109,7 +122,7 @@ export function EquipmentCatalog({
               </tr>
             </thead>
             <tbody>
-              {matches.map((item) => {
+              {shown.map((item) => {
                 const outOfService =
                   item.operationalStatus === 'OUT_OF_SERVICE';
                 return (
@@ -135,9 +148,7 @@ export function EquipmentCatalog({
                         <span
                           className={`badge ${item.occupied ? 'warn' : 'neutral'}`}
                         >
-                          {item.occupied
-                            ? 'Reserved or on loan'
-                            : 'Not reserved'}
+                          {usageLabel(item)}
                         </span>
                       )}
                     </td>
@@ -157,6 +168,31 @@ export function EquipmentCatalog({
             </tbody>
           </table>
         </div>
+      )}
+      {pages > 1 && (
+        <footer className="panel-foot">
+          <p className="hint">
+            Page {page} of {pages}
+          </p>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn outline"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous page
+            </button>
+            <button
+              type="button"
+              className="btn outline"
+              disabled={page >= pages}
+              onClick={() => setPage(page + 1)}
+            >
+              Next page
+            </button>
+          </div>
+        </footer>
       )}
     </section>
   );
@@ -324,7 +360,7 @@ export function RequestEquipmentForm({
             <dt>Equipment usage</dt>
             <dd>
               <span className={`badge ${item.occupied ? 'warn' : 'neutral'}`}>
-                {item.occupied ? 'Reserved or on loan' : 'Not reserved'}
+                {usageLabel(item)}
               </span>
             </dd>
           </div>

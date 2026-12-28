@@ -570,6 +570,7 @@ describe('Equipment requests (integration)', () => {
       where: { targetId: second.id, eventType: 'EQ_REQUEST_AUTO_REJECTED' },
     });
     expect(auto.actorId).toBeNull();
+    expect(auto.details).toEqual({ winningRequestId: first.id });
 
     await submit('bor2', id).expect(409);
     await approve('rm2', first.id).expect(409); // stale version and no longer Pending

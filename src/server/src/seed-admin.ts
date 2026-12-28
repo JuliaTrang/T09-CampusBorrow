@@ -1,19 +1,17 @@
 // Creates the first Admin from environment variables (FR-09-08, ADR-003).
 // Does nothing when an Admin already exists.
 import 'dotenv/config';
+import { requireAccountInput } from './account/rules.js';
 import { hashPassword } from './common/password.js';
 import { PrismaService } from './common/prisma.service.js';
 
-const username = process.env.ADMIN_USERNAME?.trim().toLowerCase();
-const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-const password = process.env.ADMIN_PASSWORD ?? '';
-const length = Array.from(password).length; // characters, not bytes (BR-07)
-
-if (!username || !email || length < 15 || length > 64) {
-  throw new Error(
-    'Set ADMIN_USERNAME, ADMIN_EMAIL and ADMIN_PASSWORD (15 - 64 characters).',
-  );
-}
+// Same validation as every other account (BR-06, BR-07, BR-11).
+const { username, email, displayName, password } = requireAccountInput({
+  username: process.env.ADMIN_USERNAME,
+  email: process.env.ADMIN_EMAIL,
+  displayName: 'Admin Root',
+  password: process.env.ADMIN_PASSWORD,
+});
 
 const prisma = new PrismaService();
 try {
@@ -26,7 +24,7 @@ try {
         data: {
           username,
           email,
-          displayName: 'Admin Root',
+          displayName,
           passwordHash,
           role: 'ADMIN',
           status: 'ACTIVE',
@@ -38,6 +36,7 @@ try {
           targetType: 'ACCOUNT',
           targetId: admin.id,
           toState: 'ACTIVE',
+          details: { role: 'ADMIN', origin: 'SETUP' },
           occurredAt: new Date(),
         },
       });

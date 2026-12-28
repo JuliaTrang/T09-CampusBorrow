@@ -187,7 +187,12 @@ export class HistoryService {
       fromState: event.fromState,
       toState: event.toState,
       reason: event.reason,
-      details: event.details,
+      // The winning request belongs to another Borrower (FR-03-06, FR-08-05).
+      details:
+        viewer.role === 'BORROWER' &&
+        event.eventType === 'EQ_REQUEST_AUTO_REJECTED'
+          ? null
+          : event.details,
       actor: actorView(
         event.actorId,
         event.actorRole,

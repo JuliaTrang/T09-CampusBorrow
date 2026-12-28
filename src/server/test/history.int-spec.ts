@@ -198,6 +198,8 @@ describe('Request history (integration)', () => {
       eventType: 'EQ_REQUEST_AUTO_REJECTED',
       actor: null,
       reason: AUTO_REJECT_REASON,
+      // Another Borrower's request is not disclosed.
+      details: null,
     });
   });
 
