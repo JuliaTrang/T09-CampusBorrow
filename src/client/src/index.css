@@ -560,6 +560,9 @@ h3 .muted {
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
 }
+.queue-panel .panel-head h2 {
+  white-space: nowrap;
+}
 .resource-filters {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
