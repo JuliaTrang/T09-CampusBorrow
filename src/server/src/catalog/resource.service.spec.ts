@@ -2,10 +2,12 @@ import { jest } from '@jest/globals';
 import type { Clock } from '../common/clock.js';
 import type { PrismaService } from '../common/prisma.service.js';
 import type { Tx } from '../common/tx.js';
+import type { HistoryService } from '../history/history.service.js';
 import { ResourceService } from './resource.service.js';
 
 const now = new Date('2026-12-14T08:00:00+07:00');
 const clock = { now: () => now } as Clock;
+const history = {} as HistoryService;
 const hours = (h: number) => new Date(now.getTime() + h * 3_600_000);
 
 describe('ResourceService', () => {
@@ -17,7 +19,7 @@ describe('ResourceService', () => {
       $queryRaw: lockRow,
       resource: { findUnique },
     } as unknown as Tx;
-    const service = new ResourceService({} as PrismaService, clock);
+    const service = new ResourceService({} as PrismaService, clock, history);
 
     await expect(service.lock(item.id, tx)).resolves.toBe(item);
     expect(lockRow).toHaveBeenCalledWith(
@@ -50,6 +52,7 @@ describe('ResourceService', () => {
     const service = new ResourceService(
       { resource: { findMany } } as unknown as PrismaService,
       clock,
+      history,
     );
 
     await expect(service.listVisibleEquipment()).resolves.toEqual([
@@ -80,6 +83,7 @@ describe('ResourceService', () => {
     const service = new ResourceService(
       { resource: { findMany } } as unknown as PrismaService,
       clock,
+      history,
     );
 
     await service.listRooms(false);
