@@ -23,7 +23,7 @@ import {
 export interface NewEvent {
   eventType: HistoryEventType;
   // null means the system (ADR-005 expiry, automatic rejection)
-  actor: Principal | null;
+  actor: Pick<Principal, 'id' | 'role'> | null;
   targetType: TargetType;
   targetId: string;
   resourceId?: string;
